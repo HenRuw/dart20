@@ -154,6 +154,7 @@ function step(){
     const pid=r.order[r.idx],b=blindAt(r,r.idx);
     r.throws[pid]=r.throws[pid]||{d:[],b};r.throws[pid].b=b;
     if(pid!=='me'){botThrow(pid);return}
+    speak(b?'Augen zu! Du bist dran':'Du bist dran');
   }else if(r.phase==='bull'){
     const open=r.bull.cand.filter(p=>p!=='me'&&r.bull.mm[p]==null);
     if(open.length){const pid=open[0];botTimer=setTimeout(()=>{botTimer=null;r.bull.mm[pid]=botBull(G.bots.find(b=>b.id===pid));saveGame();step()},delay(2));render();return}
@@ -167,7 +168,7 @@ function botThrow(pid){
   const go=()=>{
     t.d.push(botDart(bot,t.b));
     if(t.d.length<ND){render();botTimer=setTimeout(go,delay(1));return}
-    botTimer=null;r.idx++;saveGame();
+    botTimer=null;r.idx++;saveGame();speak(bot.name+' '+sumD(t.d));
     botTimer=setTimeout(()=>{botTimer=null;step()},delay(1.6));render();
   };
   botTimer=setTimeout(go,delay(t.d.length?1:1.4));render();
@@ -176,7 +177,7 @@ function resolve(){
   const r=curRound(),sums=r.order.map(p=>sumD(r.throws[p].d)),lo=Math.min(...sums);
   const losers=r.order.filter((p,i)=>sums[i]===lo);
   if(losers.length===1){r.loser=losers[0];r.phase='done';saveGame();announce();return render()}
-  r.phase='bull';r.bull={cand:losers,mm:{},rounds:(r.bull?r.bull.rounds:0)+1};saveGame();step();
+  r.phase='bull';r.bull={cand:losers,mm:{},rounds:(r.bull?r.bull.rounds:0)+1};saveGame();speak('Ausbullen: '+losers.map(pname).join(', '));step();
 }
 function bullResolve(){
   const r=curRound(),c=r.bull.cand,far=Math.max(...c.map(p=>r.bull.mm[p])),lo=c.filter(p=>r.bull.mm[p]===far);
@@ -184,14 +185,14 @@ function bullResolve(){
   if(lo.length>1){r.bull={cand:lo,mm:{},rounds:r.bull.rounds+1,hist:r.bull.hist};saveGame();return step()}
   r.loser=lo[0];r.phase='done';saveGame();announce();render();
 }
-function announce(){if(navigator.vibrate)try{navigator.vibrate([60,60,120])}catch(e){}}
+function announce(){if(navigator.vibrate)try{navigator.vibrate([60,60,120])}catch(e){}const l=curRound().loser;speak(l==='me'?'Du trinkst!':pname(l)+' trinkt!')}
 function nextRound(){const r=curRound();if(!r||r.phase!=='done')return;startRound([...r.order.filter(p=>p!==r.loser),r.loser])}
 function myTurn(){const r=curRound();return !!(G&&!G.ended&&r&&r.phase==='throw'&&r.order[r.idx]==='me')}
 function gameDart(code){
   if(!myTurn())return;const r=curRound(),t=r.throws.me=r.throws.me||{d:[],b:blindAt(r,r.idx)};if(t.d.length>=ND)return;
   t.d.push(code);
-  if(t.d.length===ND){r.idx++;saveGame();clearTimeout(botTimer);botTimer=setTimeout(()=>{botTimer=null;step()},Math.max(1200,delay(2)));render();return}
-  saveGame();render();
+  if(t.d.length===ND){r.idx++;saveGame();clearTimeout(botTimer);botTimer=setTimeout(()=>{botTimer=null;step()},Math.max(1600,delay(2)));render();feedback(code,sumD(t.d));return}
+  saveGame();render();feedback(code);
 }
 function gameUndo(){
   const r=curRound();if(!r||r.phase!=='throw')return;
@@ -207,6 +208,41 @@ function myBull(mm){const r=curRound();if(!r||r.phase!=='bull'||!r.bull.cand.inc
 function myBullBand(i){const[,a,b]=BULLS[i];myBull(a+Math.random()*(b-a))}
 function endGame(){if(!G)return;clearTimeout(botTimer);botTimer=null;G.ended=Date.now();const r=curRound();if(r&&r.phase!=='done')G.rounds.pop();saveGame();G=null;render()}
 
+/* ---------------- Rückmeldung: groß einblenden, Taste leuchtet, optional Rückansage ---------------- */
+let speakOn=localStorage.getItem('dart.speak')==='1',speaking=0,muteUntil=0,lastNew=0;
+const SAY=c=>c==='0'?'daneben':c==='D25'?'Bull':c==='S25'?'25':c[0]==='T'?'Triple '+c.slice(1):c[0]==='D'?'Doppel '+c.slice(1):c.slice(1);
+function speak(t){
+  if(!speakOn||!('speechSynthesis' in window))return;
+  const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';u.rate=1.1;
+  const v=speechSynthesis.getVoices().find(x=>/^de/i.test(x.lang));if(v)u.voice=v;
+  speaking++;const done=()=>{speaking=Math.max(0,speaking-1);muteUntil=Date.now()+900};u.onend=done;u.onerror=done;
+  speechSynthesis.speak(u);
+}
+const hearing=()=>speaking>0||(speakOn&&'speechSynthesis' in window&&speechSynthesis.speaking)||Date.now()<muteUntil;
+function spkUi(){$('spk').classList.toggle('on',speakOn);$('spk').setAttribute('aria-pressed',speakOn)}
+$('spk').addEventListener('click',()=>{speakOn=!speakOn;localStorage.setItem('dart.speak',speakOn?'1':'0');spkUi();if(speakOn)speak('Ansage an');else try{speechSynthesis.cancel()}catch(e){}});
+function flash(code,sum){
+  const f=$('flash');f.innerHTML=esc(code==='0'?'Daneben':label(code))+(sum!=null?`<small>${sum}</small>`:'');
+  f.classList.toggle('w',wedge(code));f.classList.add('show');clearTimeout(flash.t);flash.t=setTimeout(()=>f.classList.remove('show'),sum!=null?1400:850);
+  document.querySelectorAll(`#padBox [data-c="${code}"]`).forEach(b=>{b.classList.remove('hit');void b.offsetWidth;b.classList.add('hit')});
+  if(code==='0'){const b=$('miss');b.classList.remove('hit');void b.offsetWidth;b.classList.add('hit')}
+  lastNew=Date.now();
+}
+function feedback(code,sum){flash(code,sum);speak(sum!=null?SAY(code)+'. '+sum:SAY(code))}
+// Schnelltasten: die am häufigsten geworfenen Felder außerhalb des Tastenfelds
+function renderQuick(){
+  const t=C.target,[l,rr]=t===20?[5,1]:[7,3],onPad=new Set(['0',...['S','D','T'].flatMap(m=>[m+l,m+t,m+rr])]);
+  const cnt={};
+  for(const k of Object.keys(st.docs)){const v=getDoc(k);if(!v)continue;
+    if(k.startsWith('day:')){for(const x of v.series||[])for(const c of x.d)cnt[c]=(cnt[c]||0)+1;for(const x of v.cold||[])cnt[x.c]=(cnt[x.c]||0)+1}
+    else if(k.startsWith('game:'))for(const r of v.rounds||[]){const x=r.throws&&r.throws.me;if(x)for(const c of x.d)cnt[c]=(cnt[c]||0)+1}}
+  const top=Object.keys(cnt).filter(c=>!onPad.has(c)).sort((a,b)=>cnt[b]-cnt[a]);
+  const def=t===20?['S12','S18','S9','S4','S25','D25']:['S16','S17','S8','S2','S25','D25'];
+  const list=[...top,...def.filter(c=>!top.includes(c))].slice(0,6);
+  $('quick').innerHTML=list.map(c=>`<button data-c="${c}">${esc(label(c))}</button>`).join('');
+}
+$('quick').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)add(b.dataset.c)});
+
 /* ---------------- Eingabe ---------------- */
 let view='vTrain';
 function add(code){
@@ -214,8 +250,8 @@ function add(code){
   if(view==='vGame'){if(G&&myTurn())gameDart(code);else toast('Du bist nicht dran');return}
   const k=today(),d=day(k);
   if(C.cold){d.cold.push({t:Date.now(),b:C.blind,c:code});saveDay(k,d)}
-  else{cur.push(code);if(cur.length>=ND){d.series.push({t:Date.now(),b:C.blind,d:cur});cur=[];saveDay(k,d)}}
-  saveCur();render();
+  else{cur.push(code);if(cur.length>=ND){d.series.push({t:Date.now(),b:C.blind,d:cur});const sm=sumD(cur);cur=[];saveDay(k,d);saveCur();render();return feedback(code,sm)}}
+  saveCur();render();feedback(code);
 }
 function undo(){
   if(view==='vGame')return gameUndo();
@@ -232,7 +268,7 @@ function buildPad(){
   [...$('tgt').children].forEach(b=>b.classList.toggle('on',+b.dataset.t===t));
 }
 $('pad').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)add(b.dataset.c)});
-$('tgt').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;C.target=+b.dataset.t;saveCfg();buildPad()});
+$('tgt').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;C.target=+b.dataset.t;saveCfg();buildPad();renderQuick()});
 $('miss').addEventListener('click',()=>add('0'));
 $('undo').addEventListener('click',undo);
 let mult='S';
@@ -313,8 +349,8 @@ function startRec(){
   rec=new SR();rec.lang='de-DE';rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
   rec.onresult=e=>{let interim='';
     for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i],t=r[0].transcript;
-      if(r.isFinal){const n=apply(t);$('heard').textContent='„'+t.trim()+'“'+(n?'':' ?');fails=0}else interim+=t}
-    if(interim)$('heard').textContent=interim};
+      if(r.isFinal){if(hearing())continue;const n=apply(t);$('heard').textContent='„'+t.trim()+'“'+(n?'':' ?');fails=0}else interim+=t}
+    if(interim&&!hearing())$('heard').textContent=interim};
   rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;micUi();toast('Mikrofon nicht erlaubt')}};
   rec.onend=()=>{rec=null;if(!want)return;const quick=Date.now()-lastStart<1500;fails=quick?fails+1:0;
     setTimeout(()=>{if(want&&!rec){lastStart=Date.now();try{startRec()}catch(e){}}},quick?Math.min(4000,300*fails):100)};
@@ -329,7 +365,7 @@ if(SR){mic.hidden=false;
 
 /* ---------------- Ansicht ---------------- */
 function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),1600)}
-document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;view=b.dataset.v;localStorage.setItem('dart.view',view);render();scrollTo(0,0)});
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;view=b.dataset.v;localStorage.setItem('dart.view',view);render();$('main').scrollTop=0});
 view=localStorage.getItem('dart.view')||'vTrain';
 function seg(id,on){$(id).classList.toggle('on',on)}
 function render(){
@@ -339,6 +375,7 @@ function render(){
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
   $('title').textContent={vTrain:'Training',vGame:'Finden sich vier',vStats:'Stats'}[view];
   const pb=$('padBox');pb.style.display='';
+  renderQuick();
   if(view==='vTrain'){$('padHomeT').appendChild(pb);renderTrain()}
   else if(view==='vGame'){$('padHomeG').appendChild(pb);renderGame()}
   else{document.body.appendChild(pb);renderStats()}
@@ -369,8 +406,9 @@ function renderTrain(){
     for(let i=0;i<10;i++){const c=last[i]&&last[i].c;h+=`<div class="slot num${c?' f':''}${c&&wedge(c)?' w':''}">${c?esc(label(c)):''}</div>`}
     cur$.innerHTML=h+`<div class="slot sum num">${last.filter(x=>wedge(x.c)).length}/${last.length}</div>`;
   }else{
-    let h='';for(let i=0;i<ND;i++){const c=cur[i];h+=`<div class="slot num${c?' f':''}${c&&wedge(c)?' w':''}">${c?esc(label(c)):i+1}</div>`}
-    cur$.innerHTML=h+`<div class="slot sum num">${cur.length?sumD(cur):''}</div>`;
+    const lastS=td.series[td.series.length-1],show=cur.length?cur:(lastS&&Date.now()-lastS.t<60000?lastS.d:[]),fresh=Date.now()-lastNew<500;
+    let h='';for(let i=0;i<ND;i++){const c=show[i];h+=`<div class="slot num${c?' f':''}${c&&wedge(c)?' w':''}${!cur.length&&c?' done':''}${fresh&&c&&i===(cur.length?cur.length-1:ND-1)?' new':''}">${c?esc(label(c)):i+1}</div>`}
+    cur$.innerHTML=h+`<div class="slot sum num${!cur.length&&show.length?' done':''}">${show.length?sumD(show):''}</div>`;
   }
   const mine=td.series.filter(s=>s.b===C.blind&&s.d.length===ND),s=sstat(mine),cd=td.cold.filter(x=>x.b===C.blind).map(x=>x.c),o=!C.blind;
   let h='';
@@ -419,7 +457,7 @@ function renderGame(){
     const p=r.order[r.idx],b=blindAt(r,r.idx);
     if(p==='me'){const t=r.throws.me||{d:[]};
       h+=`<div class="banner${b?' blind':''}"><div class="big">${b?'Augen zu!':'Du bist dran'}</div>${b?`<div class="sub">${esc(trig(r))}</div>`:''}</div>`;
-      h+=`<div class="cur">${[0,1,2].map(i=>{const c=t.d[i];return `<div class="slot num${c?' f':''}${c&&wedge(c)?' w':''}">${c?esc(label(c)):i+1}</div>`}).join('')}<div class="slot sum num">${t.d.length?sumD(t.d):''}</div></div>`;
+      h+=`<div class="cur">${[0,1,2].map(i=>{const c=t.d[i];return `<div class="slot num${c?' f':''}${c&&wedge(c)?' w':''}${c&&i===t.d.length-1&&Date.now()-lastNew<500?' new':''}">${c?esc(label(c)):i+1}</div>`}).join('')}<div class="slot sum num">${t.d.length?sumD(t.d):''}</div></div>`;
     }else if(p){h+=`<div class="banner${b?' blind':''}"><div class="big">${esc(pname(p))} wirft${b?' blind':''}</div></div>`}
   }else if(r.phase==='bull'){
     const c=r.bull.cand,lo=sumD(r.throws[c[0]].d);
@@ -659,6 +697,6 @@ $('fclose').addEventListener('click',()=>$('fsheet').classList.remove('open'));
 $('fsheet').addEventListener('click',e=>{if(e.target===$('fsheet'))$('fsheet').classList.remove('open')});
 fsUi();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-buildPad();render();sync();
+spkUi();buildPad();render();sync();
 if(G&&curRound()&&curRound().phase!=='done')step();
 }

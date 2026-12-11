@@ -1,12 +1,17 @@
 /* Kneipen-Werkzeug: knapp, laut, mit einer Hand bedienbar. Scheibenfarben, Barlow Condensed für Zahlen. */
 :root{color-scheme:dark;--bg:#121110;--pan:#1d1b19;--line:#34302b;--ink:#f3ede2;--mut:#a59d90;--red:#d01c2a;--grn:#138a4a;--sis:#e6d8b8;--blk:#0b0a09;--ok:#3ccf7a;--bad:#ff6b74;--sOpen:#4a9fe0;--sBlind:#ff5a65;--gold:#ffcf5a}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
-.wrap{max-width:560px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 96px calc(14px + env(safe-area-inset-left))}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+/* Kopf (Mikro, Ansage) und Leiste stehen fest, nur die Mitte scrollt */
+.top{flex:none;background:var(--bg);border-bottom:1px solid var(--line);padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);z-index:5}
+.topin{max-width:560px;margin:0 auto;padding:8px 14px 4px}
+.main{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.wrap{max-width:560px;margin:0 auto;padding:2px calc(14px + env(safe-area-inset-right)) 28px calc(14px + env(safe-area-inset-left))}
 .num{font-family:"Barlow Condensed",Barlow,sans-serif}
 [hidden]{display:none!important}
 header{display:flex;align-items:center;gap:10px}
-h1{font:800 28px/1.05 "Barlow Condensed",sans-serif;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+h1{font:800 25px/1.05 "Barlow Condensed",sans-serif;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .icb{width:42px;height:42px;flex:none;border-radius:12px;border:1px solid var(--line);background:var(--pan);color:var(--ink);display:grid;place-items:center;cursor:pointer}
 .ios .big{font:800 24px "Barlow Condensed",sans-serif}
 .ios ol{margin:10px 0 0;padding-left:22px;font-size:17px;line-height:1.9}
@@ -18,7 +23,7 @@ h1{font:800 28px/1.05 "Barlow Condensed",sans-serif;margin:0;flex:1;white-space:
 .seg button{border:0;background:none;color:var(--mut);font:700 17px "Barlow Condensed",sans-serif;padding:7px 13px;border-radius:999px;min-height:38px;cursor:pointer;white-space:nowrap}
 .seg button.on{background:var(--ink);color:var(--blk)}
 .seg button.on.bl{background:var(--red);color:#fff}
-.bar{display:flex;gap:8px;margin-top:10px}
+.bar{display:flex;gap:8px;margin-top:8px}
 .say{flex:1;display:flex;align-items:center;background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:0 6px 0 12px}
 .say input{flex:1;background:none;border:0;color:var(--ink);font:16px Barlow,sans-serif;height:44px;outline:none}
 .say input::placeholder{color:var(--mut)}
@@ -84,10 +89,10 @@ td.d{font-family:"Barlow Condensed",sans-serif;font-size:18px;text-align:left;le
 .btn.main{background:var(--red);border-color:var(--red);color:#fff;font:800 22px "Barlow Condensed",sans-serif;min-height:54px;width:100%}
 .toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--blk);padding:8px 14px;border-radius:999px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}
 .toast.show{opacity:1}
-.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;background:rgba(18,17,16,.96);border-top:1px solid var(--line);padding:4px 8px calc(4px + env(safe-area-inset-bottom));z-index:10}
+.tabs{flex:none;display:flex;justify-content:center;background:var(--bg);border-top:1px solid var(--line);padding:4px 8px calc(4px + env(safe-area-inset-bottom));z-index:5}
 .tabs button{flex:1;max-width:180px;border:0;background:none;color:var(--mut);font:700 15px "Barlow Condensed",sans-serif;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 0;cursor:pointer}
-.tabs button span{font-size:20px;filter:grayscale(1);opacity:.7}
-.tabs button.on{color:var(--ink)}.tabs button.on span{filter:none;opacity:1}
+.tabs svg{width:22px;height:22px}
+.tabs button.on{color:var(--ink)}.tabs button.on svg{color:var(--red)}
 
 /* Spiel */
 .bots{display:grid;gap:8px}
@@ -135,3 +140,21 @@ td.d{font-family:"Barlow Condensed",sans-serif;font-size:18px;text-align:left;le
 #sBoard svg{display:block;width:100%;max-width:360px;margin:0 auto;height:auto}
 .tip{position:fixed;z-index:40;pointer-events:none;background:var(--ink);color:var(--blk);font:600 13px/1.35 Barlow,sans-serif;padding:6px 9px;border-radius:8px;opacity:0;transition:opacity .1s;max-width:220px}
 .tip.show{opacity:1}
+
+/* Rückmeldung beim Eintragen */
+#spk .x{display:inline}#spk .w1,#spk .w2{display:none}
+#spk.on{background:var(--grn);border-color:var(--grn);color:#fff}#spk.on .x{display:none}#spk.on .w1,#spk.on .w2{display:inline}
+.flash{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%) scale(.9);background:rgba(11,10,9,.88);border:2px solid var(--gold);border-radius:22px;padding:6px 26px;font:800 96px/1.1 "Barlow Condensed",sans-serif;color:#fff;opacity:0;pointer-events:none;z-index:35;transition:opacity .15s,transform .15s;white-space:nowrap}
+.flash.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.flash.w{border-color:var(--red);color:#ffd0d4}
+.flash small{display:block;font-size:30px;color:var(--mut);text-align:center;line-height:1}
+.k.hit,.quick button.hit{animation:hit .7s ease-out}
+@keyframes hit{0%{box-shadow:0 0 0 6px var(--gold);filter:brightness(1.6)}100%{box-shadow:0 0 0 0 transparent;filter:none}}
+.slot.new{animation:pop .5s ease-out}
+@keyframes pop{0%{transform:scale(1.35);border-color:var(--gold)}100%{transform:scale(1)}}
+.cur .slot.f{font-size:34px}
+@media(prefers-reduced-motion:reduce){.k.hit,.quick button.hit,.slot.new{animation:none}.flash{transition:none}}
+.quick{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:6px}
+.quick button{height:46px;border-radius:10px;border:1px solid var(--line);background:var(--pan);color:var(--ink);font:700 20px "Barlow Condensed",sans-serif;cursor:pointer;touch-action:manipulation}
+.toast{bottom:calc(76px + env(safe-area-inset-bottom))}
+.slot.done{opacity:.55}
