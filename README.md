@@ -11,6 +11,7 @@ Läuft unter https://opendash.duckdns.org/dart/ hinter dem opendash-Login (Maste
 | Datendienst | `server/dart_server.py` → `dart.service`, 127.0.0.1:8818, SQLite `/srv/dart/dart.sqlite` |
 | nginx | `deploy/dart-locations.conf` → `/etc/nginx/snippets/`, eingebunden in der Site `claudeboard` |
 | Sicherung | `dart-backup.timer`, täglich 04:20 nach `/srv/dart/backup/` (60 Tage) |
+| Spracheingabe | `web/speech.js` (Text → Pfeile), Tests `node test/speech.test.js` |
 | Ausrollen | `bash deploy/deploy.sh` (Git Bash) |
 
 `index.html` im Wurzelordner ist nur noch die Umzugsseite auf GitHub Pages (henruw.github.io/dart20):

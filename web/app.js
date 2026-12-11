@@ -282,49 +282,11 @@ $('close').addEventListener('click',()=>$('sheet').classList.remove('open'));
 for(const s of ['sheet','isheet'])$(s).addEventListener('click',e=>{if(e.target===$(s))$(s).classList.remove('open')});
 
 /* ---------------- Sprache ---------------- */
-const W={eins:1,ein:1,zwei:2,drei:3,vier:4,'fünf':5,fuenf:5,sechs:6,sieben:7,acht:8,neun:9,zehn:10,elf:11,'zwölf':12,dreizehn:13,vierzehn:14,'fünfzehn':15,sechzehn:16,siebzehn:17,achtzehn:18,neunzehn:19,zwanzig:20,twenty:20,nineteen:19,
-  sechzig:60,vierzig:40,'fünfzig':50,'fünfundzwanzig':25,'siebenundfünfzig':57,'achtunddreißig':38,'achtunddreissig':38};
-const OK=new Set(['25','38','40','50','57','60',...Array.from({length:21},(_,i)=>String(i))]);
-// "2020" -> "20 20", "205" -> "20 5", "6020" -> "60 20"
-function splitDigits(s){
-  if(s.length<=2)return s;
-  let best=null;const go=(i,acc)=>{
-    if(i===s.length){if(!best||acc.length<best.length)best=acc.slice();return}
-    for(const L of [2,1]){const p=s.slice(i,i+L);if(p.length<L||(p[0]==='0'&&p!=='0')||!OK.has(p))continue;acc.push(p);go(i+L,acc);acc.pop()}
-  };go(0,[]);return best?best.join(' '):s;
-}
-function parse(text){
-  const t=text.toLowerCase().replace(/[.,!?;:\-–\/+]/g,' ')
-    .replace(/\d+/g,m=>' '+splitDigits(m)+' ').replace(/augen zu/g,' blind ').replace(/augen auf/g,' offen ')
-    .replace(/nächste runde/g,' weiter ')
-    .replace(/\b([tds])\s?(\d{1,2})\b/g,(m,a,b)=>' '+({t:'triple',d:'doppel',s:'single'}[a])+' '+b+' ');
-  let m=1;const out=[];
-  for(const w of t.split(/\s+/).filter(Boolean)){
-    if(/^(triple|tripel|trippel|dreifach|treble|dreimal|triebel)$/.test(w))m=3;
-    else if(/^(doppel|double|doppelt|dabbel|dobbel|zweimal|doppelte)$/.test(w))m=2;
-    else if(/^(single|einfach|einfache)$/.test(w))m=1;
-    else if(/^(daneben|vorbei|miss|nix|nichts|null|0)$/.test(w)){out.push(view==='vGame'&&bullPending()?'B5':'0');m=1}
-    else if(/^(bull|bulls|bullseye|bullauge)$/.test(w)||w==='50'){out.push(view==='vGame'&&bullPending()?(m>1||w==='50'||w==='bullseye'?'B0':'B1'):(m>1||w==='50'?'D25':'S25'));m=1}
-    else if(w==='25'||w==='fünfundzwanzig'){out.push(view==='vGame'&&bullPending()?'B1':'S25');m=1}
-    else if(/^(knapp)$/.test(w))out.push('B2');
-    else if(/^(mittel)$/.test(w))out.push('B3');
-    else if(/^(weit)$/.test(w))out.push('B4');
-    else if(/^(weiter|nächste|next)$/.test(w))out.push('NEXT');
-    else if(/^(kalt|kalter)$/.test(w))out.push('COLD');
-    else if(/^(serie|serien)$/.test(w))out.push('SERIES');
-    else if(/^(zurück|rückgängig|undo|löschen|falsch)$/.test(w))out.push('UNDO');
-    else if(w==='blind')out.push('BLIND');
-    else if(w==='offen')out.push('OPEN');
-    else{const n=/^\d+$/.test(w)?+w:W[w];
-      if(n>=1&&n<=20){out.push((m===3?'T':m===2?'D':'S')+n);m=1}
-      else if(n===60){out.push('T20');m=1}else if(n===57){out.push('T19');m=1}
-      else if(n===40){out.push('D20');m=1}else if(n===38){out.push('D19');m=1}}
-  }
-  return out;
-}
+// Wörter -> Codes steht in speech.js (mit Tests in test/)
+const parse=text=>Speech.parse(text,{bull:view==='vGame'&&bullPending()});
 const bullPending=()=>{const r=curRound();return !!(G&&r&&r.phase==='bull'&&r.bull.cand.includes('me')&&r.bull.mm.me==null)};
-function apply(text){
-  const acts=parse(text);
+function apply(text){return run(parse(text))}
+function run(acts){
   for(const a of acts){
     if(a==='UNDO')undo();
     else if(a==='NEXT'){if(view==='vGame')nextRound()}
@@ -349,10 +311,19 @@ function micUi(){mic.classList.toggle('on',want);$('micT').textContent=want?'Hö
 function startRec(){
   if(!want)return;
   rec=new SR();rec.lang='de-DE';rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
-  rec.onresult=e=>{let interim='';
+  // early: schon aus dem Zwischenergebnis eingetragene Pfeile (ab 3 Zahlen, wenn sich der Text kurz nicht mehr ändert),
+  // damit schnell gesagte Würfe nicht aufs Satzende warten; das Endergebnis trägt dann nur noch den Rest ein.
+  let early={i:-1,n:0},earlyT=null;
+  rec.onresult=e=>{let interim='',ii=-1;
     for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i],t=r[0].transcript;
-      if(r.isFinal){if(hearing())continue;const n=apply(t);$('heard').textContent='„'+t.trim()+'“'+(n?'':' ?');fails=0}else interim+=t}
-    if(interim&&!hearing())$('heard').textContent=interim};
+      if(r.isFinal){if(i===early.i)clearTimeout(earlyT);if(hearing()){if(i===early.i)early={i:-1,n:0};continue}
+        const acts=parse(t),done=i===early.i?early.n:0;if(i===early.i)early={i:-1,n:0};
+        run(acts.slice(done));$('heard').textContent='„'+t.trim()+'“'+(acts.length?'':' ?');fails=0}
+      else{interim+=t;ii=i}}
+    if(interim&&!hearing()){$('heard').textContent=interim;
+      clearTimeout(earlyT);const txt=interim,idx=ii;
+      earlyT=setTimeout(()=>{if(hearing())return;const acts=parse(txt),done=idx===early.i?early.n:0;
+        if(acts.length>=3&&acts.length>done&&acts.every(Speech.isDart)){run(acts.slice(done));early={i:idx,n:acts.length}}},400)}};
   rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;micUi();toast('Mikrofon nicht erlaubt')}};
   rec.onend=()=>{rec=null;if(!want)return;const quick=Date.now()-lastStart<1500;fails=quick?fails+1:0;
     setTimeout(()=>{if(want&&!rec){lastStart=Date.now();try{startRec()}catch(e){}}},quick?Math.min(4000,300*fails):100)};
