@@ -187,8 +187,9 @@ function bullResolve(){
   if(lo.length>1){r.bull={cand:lo,mm:{},rounds:r.bull.rounds+1,hist:r.bull.hist};saveGame();return step()}
   r.loser=lo[0];r.phase='done';saveGame();announce();render();
 }
-function announce(){if(navigator.vibrate)try{navigator.vibrate([60,60,120])}catch(e){}const l=curRound().loser;speak(l==='me'?'Du trinkst!':pname(l)+' trinkt!')}
-function nextRound(){const r=curRound();if(!r||r.phase!=='done')return;startRound([...r.order.filter(p=>p!==r.loser),r.loser])}
+let nextTimer=null;
+function announce(){clearTimeout(nextTimer);nextTimer=setTimeout(()=>{nextTimer=null;nextRound()},{l:6000,n:4000,s:2500}[C.speed]||4000);if(navigator.vibrate)try{navigator.vibrate([60,60,120])}catch(e){}const l=curRound().loser;speak(l==='me'?'Du trinkst!':pname(l)+' trinkt!')}
+function nextRound(){clearTimeout(nextTimer);nextTimer=null;const r=curRound();if(!r||r.phase!=='done')return;startRound([...r.order.filter(p=>p!==r.loser),r.loser])}
 function myTurn(){const r=curRound();return !!(G&&!G.ended&&r&&r.phase==='throw'&&r.order[r.idx]==='me')}
 function gameDart(code){
   if(!myTurn())return;const r=curRound(),t=r.throws.me=r.throws.me||{d:[],b:blindAt(r,r.idx)};if(t.d.length>=ND)return;
@@ -196,19 +197,18 @@ function gameDart(code){
   if(t.d.length===ND){r.idx++;saveGame();clearTimeout(botTimer);botTimer=setTimeout(()=>{botTimer=null;step()},Math.max(1600,delay(2)));render();feedback(code,sumD(t.d));return}
   saveGame();render();feedback(code);
 }
+// Zurück nimmt deinen letzten Pfeil dieser Runde zurück; wer nach dir dran war, wirft neu
 function gameUndo(){
-  const r=curRound();if(!r||r.phase!=='throw')return;
+  const r=curRound();if(!r)return;
   const me=r.order.indexOf('me'),t=r.throws.me;
-  if(!t||!t.d.length)return;
-  const later=r.order.slice(me+1).some(p=>r.throws[p]&&r.throws[p].d.length);
-  if(r.idx>me&&later)return toast('Schon weitergeworfen');
-  clearTimeout(botTimer);botTimer=null;
-  r.idx=me;t.d.pop();for(const p of r.order.slice(me+1))delete r.throws[p];
-  saveGame();render();
+  if(!t||!t.d.length)return toast('Nichts zum Zurücknehmen');
+  clearTimeout(botTimer);botTimer=null;clearTimeout(nextTimer);nextTimer=null;
+  r.phase='throw';r.loser=null;r.bull=null;r.idx=me;t.d.pop();for(const p of r.order.slice(me+1))delete r.throws[p];
+  saveGame();render();toast('Zurückgenommen');
 }
 function myBull(mm){const r=curRound();if(!r||r.phase!=='bull'||!r.bull.cand.includes('me')||r.bull.mm.me!=null)return;r.bull.mm.me=mm;saveGame();step()}
 function myBullBand(i){const[,a,b]=BULLS[i];myBull(a+Math.random()*(b-a))}
-function endGame(){if(!G)return;clearTimeout(botTimer);botTimer=null;G.ended=Date.now();const r=curRound();if(r&&r.phase!=='done')G.rounds.pop();saveGame();G=null;render()}
+function endGame(){if(!G)return;clearTimeout(nextTimer);clearTimeout(botTimer);botTimer=null;G.ended=Date.now();const r=curRound();if(r&&r.phase!=='done')G.rounds.pop();saveGame();G=null;render()}
 
 /* ---------------- Rückmeldung: groß einblenden, Taste leuchtet, optional Rückansage ---------------- */
 let speakOn=localStorage.getItem('dart.speak')==='1',speaking=0,muteUntil=0,lastNew=0;
@@ -461,8 +461,8 @@ function renderGame(){
     const p=r.order[r.idx],b=blindAt(r,r.idx);
     if(p==='me'){const t=r.throws.me||{d:[]};
       h+=`<div class="banner${b?' blind':''}"><div class="big">${b?'Augen zu!':'Du bist dran'}</div>${(()=>{const need=safeAt(r),have=sumD((r.throws.me||{d:[]}).d);if(need==null)return '';const rest=need-have;return `<div class="need num">${need}</div><div class="sub">${rest<=0?'✓ sicher':'sicher ab'+((r.throws.me||{d:[]}).d.length?' · noch '+rest:'')}</div>`})()}${b?`<div class="sub">${esc(trig(r))}</div>`:''}</div>`;
-      if(!hp)h+=`<div class="cur">${[0,1,2].map(i=>{const c=t.d[i];return `<div class="slot num${c?' f':''}${c&&wedge(c)?' w':''}${c&&i===t.d.length-1&&Date.now()-lastNew<500?' new':''}">${c?esc(label(c)):i+1}</div>`}).join('')}<div class="slot sum num">${t.d.length?sumD(t.d):''}</div></div>`;
-    }else if(p){h+=`<div class="banner${b?' blind':''}"><div class="big">${esc(pname(p))} wirft${b?' blind':''}</div></div>`}
+      h+=`<div class="cur">${[0,1,2].map(i=>{const c=t.d[i];return `<div class="slot num${c?' f':''}${c&&wedge(c)?' w':''}${c&&i===t.d.length-1&&Date.now()-lastNew<500?' new':''}">${c?esc(label(c)):i+1}</div>`}).join('')}<div class="slot sum num">${t.d.length?sumD(t.d):''}</div></div>`;
+    }else if(p){h+=`<div class="banner${b?' blind':''}"><div class="big">${esc(pname(p))} wirft${b?' blind':''}</div></div>`;h+=mine3(r)}
   }else if(r.phase==='bull'){
     const c=r.bull.cand,lo=sumD(r.throws[c[0]].d);
     h+=`<div class="banner"><div class="big">Ausbullen</div><div class="sub">${c.map(pname).map(esc).join(', ')} mit ${lo}${r.bull.rounds>1?' · Runde '+r.bull.rounds:''}</div>`;
@@ -472,13 +472,16 @@ function renderGame(){
   }else{
     const ls=sumD(r.throws[r.loser].d),sh=shotsOf(G,r.loser);
     h+=`<div class="banner drink"><div class="big">🥃 ${r.loser==='me'?'Du trinkst!':esc(pname(r.loser))+' trinkt!'}</div><div class="sub">${ls} Punkte${r.bull?' · nach Ausbullen':''} · ${sh}. Shot</div></div>`;
-    h+=`<button class="btn main" id="gNext">Nächste Runde</button>`;
+    h+=mine3(r)+`<button class="btn main" id="gNext">Nächste Runde</button>`;
   }
+  if(r.throws.me&&r.throws.me.d.length)h+=`<button class="btn undo" id="gUndo">↶ Zurück</button>`;
   $('turn').innerHTML=h;
   $('gActs').innerHTML=`<div class="seg" id="gSpeed"><button data-s="l">Langsam</button><button data-s="n">Normal</button><button data-s="s">Sofort</button></div><button id="gEnd">Spiel beenden</button>`;
   [...$('gSpeed').children].forEach(b=>b.classList.toggle('on',b.dataset.s===C.speed));
   renderTotals();
 }
+function mine3(r){const t=r.throws.me;if(!t||!t.d.length)return '';
+  return `<div class="cur">${[0,1,2].map(i=>{const c=t.d[i];return `<div class="slot num${c?' f':''}${c&&wedge(c)?' w':''}">${c?esc(label(c)):i+1}</div>`}).join('')}<div class="slot sum num">${sumD(t.d)}</div></div>`}
 function gameRows(g){
   const ids=['me',...g.bots.map(b=>b.id)];
   return ids.map(p=>{const th=g.rounds.map(r=>r.throws[p]).filter(t=>t&&t.d.length===ND);
@@ -496,6 +499,7 @@ $('vGame').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.id==='hidePad'){localStorage.setItem('dart.hidepad',localStorage.getItem('dart.hidepad')==='1'?'0':'1');return render()}
   if(t.id==='gNext')nextRound();
+  else if(t.id==='gUndo')gameUndo();
   else if(t.dataset.bull!=null)myBullBand(+t.dataset.bull);
   else if(t.dataset.s){C.speed=t.dataset.s;saveCfg();render()}
   else if(t.id==='gEnd'){if(Date.now()-endArm>3000){endArm=Date.now();t.textContent='Nochmal tippen zum Beenden';return}endGame()}

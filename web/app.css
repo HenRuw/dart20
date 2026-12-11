@@ -111,19 +111,20 @@ td.d{font-family:"Barlow Condensed",sans-serif;font-size:18px;text-align:left;le
 #gStatus{color:var(--mut);flex:1}
 .hp{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--pan);color:var(--ink);font:700 15px "Barlow Condensed",sans-serif;cursor:pointer;white-space:nowrap}
 .hp.on{background:var(--ink);color:var(--blk)}
-.pl{display:grid;grid-template-columns:22px 1fr auto auto;gap:8px;align-items:center;padding:8px 10px;border-radius:12px;border:1px solid transparent}
-.pl.now{border-color:var(--ink);background:var(--pan)}
+.pl{display:grid;grid-template-columns:22px 1fr auto auto;gap:8px;align-items:center;padding:9px 10px;border-radius:12px;border:2px solid transparent}
+.pl.now{border-color:var(--gold);background:var(--pan)}
+.btn.undo{width:100%;min-height:52px;margin-top:8px;font:800 20px "Barlow Condensed",sans-serif}
 .pl.lost{border-color:var(--red)}
 .pl .i{color:var(--mut);font:700 15px "Barlow Condensed",sans-serif}
-.pl .n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl .n{font-weight:700;font-size:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pl .n small{color:var(--mut);font-weight:400}
-.pl .dd{font:600 15px "Barlow Condensed",sans-serif;color:var(--mut);white-space:nowrap}
-.pl .sc{font:800 24px/1 "Barlow Condensed",sans-serif;min-width:40px;text-align:right}
+.pl .dd{font:700 19px "Barlow Condensed",sans-serif;color:var(--mut);white-space:nowrap}
+.pl .sc{font:800 36px/1 "Barlow Condensed",sans-serif;min-width:40px;text-align:right}
 .pl .sc.low{color:var(--bad)}
 .eye{font:700 12px Barlow,sans-serif;background:var(--red);color:#fff;border-radius:4px;padding:0 5px;margin-left:6px;vertical-align:2px}
 .shots{color:var(--gold);font-size:13px;margin-left:6px}
 .banner{margin:12px 0;padding:14px;border-radius:16px;background:var(--pan);border:1px solid var(--line);text-align:center}
-.banner .big{font:800 34px/1.05 "Barlow Condensed",sans-serif}
+.banner .big{font:800 40px/1.05 "Barlow Condensed",sans-serif}
 .banner.blind{background:var(--red);border-color:var(--red);color:#fff}
 .banner.drink{background:#2a2111;border-color:var(--gold)}
 .banner.drink .big{color:var(--gold)}
