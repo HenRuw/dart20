@@ -66,10 +66,22 @@ function words(text){
   return res;
 }
 
+// Google zieht „eins drei“ gern zu „13“ zusammen. Fehlen bis zum vollen Wurf noch Pfeile (ctx.need), werden solche
+// Zahlen wieder zerlegt: 10–18 in Einer-Ziffern, 57 in 5 7. 19 und 20 bleiben (Zielfelder).
+const SPLIT={10:['S1','0'],57:['S5','S7']};for(let n=11;n<=18;n++)SPLIT[n]=['S1','S'+(n-10)];
 // ctx.bull: im Spiel steht gerade der Bull-Wurf an (dann heißen daneben/bull/25 Abstandsstufen)
 function parse(text,ctx){
+  const out=parse1(text,ctx),need=ctx&&ctx.need;
+  if(!need)return out.map(x=>x.c);
+  let darts=out.filter(x=>isDart(x.c)).length;
+  for(const x of out){if(darts>=need)break;if(x.alt){x.c=x.alt;darts++}}
+  return out.flatMap(x=>Array.isArray(x.c)?x.c:[x.c]);
+}
+function parse1(text,ctx){
   const bull=!!(ctx&&ctx.bull);
   let m=1;const out=[];
+  const push0=out.push.bind(out);
+  out.push=(...cs)=>push0(...cs.map(c=>typeof c==='string'?{c}:c));
   for(const w of words(text)){
     if(MUL3.test(w))m=3;
     else if(MUL2.test(w))m=2;
@@ -87,8 +99,9 @@ function parse(text,ctx){
     else if(w==='blind')out.push('BLIND');
     else if(w==='offen')out.push('OPEN');
     else{const n=/^\d+$/.test(w)?+w:W[w];
-      if(n>=1&&n<=20){out.push((m===3?'T':m===2?'D':'S')+n);m=1}
-      else if(n===60){out.push('T20');m=1}else if(n===57){out.push('T19');m=1}
+      const alt=m===1&&/^\d+$/.test(w)&&SPLIT[w]?SPLIT[w]:null;
+      if(n>=1&&n<=20){out.push({c:(m===3?'T':m===2?'D':'S')+n,alt});m=1}
+      else if(n===60){out.push('T20');m=1}else if(n===57){out.push({c:'T19',alt});m=1}
       else if(n===40){out.push('D20');m=1}else if(n===38){out.push('D19');m=1}}
   }
   return out;

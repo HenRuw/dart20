@@ -26,8 +26,15 @@ sie schickt die alten Browser-Daten per `postMessage` an die neue Seite und leit
 
 ## Bots
 
-Streuung um T20 als Normalverteilung auf der echten Scheibengeometrie, so geeicht, dass der eingestellte Schnitt
-je 3 Pfeile herauskommt. Blind wird die Streuung mit dem Blind-Faktor (Standard ×1,8) multipliziert.
+Wie echte Leute (abgeglichen mit Hennings Würfen, Dez. 2026): Ziel 20, seitliche Abweichung in Feldern normalverteilt,
+die 3 Pfeile eines Wurfs ziehen in dieselbe Richtung, 5 % Ausreißer irgendwohin, meist Single, Triple erst ab Ø 35,
+daneben 3–15 %. Die Streuung wird so gewählt, dass der eingestellte Schnitt je 3 Pfeile herauskommt (Ø 40: etwa die
+Hälfte in die 20, ein gutes Drittel in 5/1). Unter Ø 30 reicht breitere Streuung nicht, dann gehen mehr Pfeile daneben.
+Blind verteilen sich die Pfeile über die ganze Scheibe (Streuung × Blind-Faktor × 3,4), bleiben aber meist drauf.
+
+Im Spiel steht dein letzter Wurf oben in deiner Zeile, bis du in der neuen Runde wirfst; bis dahin nimmt „Zurück“ die
+letzte Runde wieder auf (die neue fällt weg, wer nach dir dran war, wirft neu). Die Spracheingabe zerlegt
+zusammengezogene Zahlen wie „13“ (aus „eins drei“) in 1 3, wenn sonst Pfeile zum vollen Wurf fehlen.
 
 ## Lokal testen
 

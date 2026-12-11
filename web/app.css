@@ -121,6 +121,9 @@ td.d{font-family:"Barlow Condensed",sans-serif;font-size:18px;text-align:left;le
 .pl .dd{font:700 19px "Barlow Condensed",sans-serif;color:var(--mut);white-space:nowrap}
 .pl .sc{font:800 36px/1 "Barlow Condensed",sans-serif;min-width:40px;text-align:right}
 .pl .sc.low{color:var(--bad)}
+.pl .prev{opacity:.55}
+.pl .dd.prev{font-size:17px}
+.pl .sc.prev{font-size:28px}
 .eye{font:700 12px Barlow,sans-serif;background:var(--red);color:#fff;border-radius:4px;padding:0 5px;margin-left:6px;vertical-align:2px}
 .shots{color:var(--gold);font-size:13px;margin-left:6px}
 .banner{margin:12px 0;padding:14px;border-radius:16px;background:var(--pan);border:1px solid var(--line);text-align:center}

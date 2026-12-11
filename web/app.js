@@ -101,23 +101,33 @@ function hitAt(x,y){
 function aimPt(n){const a=RING.indexOf(n)*18*Math.PI/180,r=(R.tin+R.tout)/2;return[r*Math.sin(a),r*Math.cos(a)]}
 let spare=null;
 function gauss(){if(spare!==null){const s=spare;spare=null;return s}let u=0,v=0;while(!u)u=Math.random();v=Math.random();const m=Math.sqrt(-2*Math.log(u));spare=m*Math.sin(2*Math.PI*v);return m*Math.cos(2*Math.PI*v)}
-// Streuung (mm) -> erwartete Punkte je 3 Pfeile auf T20, einmal vorberechnet
-const CAL=(()=>{
-  let seed=12345;const rng=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
-  const g=()=>{let u=0;while(!u)u=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*rng())};
-  const [ax,ay]=aimPt(20),out=[];let prev=Infinity;
-  for(let i=0;i<48;i++){const s=3*Math.pow(1.1,i);let t=0;const N=5000;
-    for(let j=0;j<N;j++)t+=val(hitAt(ax+g()*s,ay+g()*s));
-    const a=Math.min(prev,t/N*ND);prev=a;out.push([s,a])}
-  return out;
-})();
-function sigmaFor(avg4){
-  if(avg4>=CAL[0][1])return CAL[0][0];
-  for(let i=1;i<CAL.length;i++)if(CAL[i][1]<=avg4){const[s0,a0]=CAL[i-1],[s1,a1]=CAL[i];return s0+(s1-s0)*(a0-avg4)/((a0-a1)||1)}
-  return CAL[CAL.length-1][0];
+// Bot-Würfe wie bei echten Leuten (abgeglichen mit Hennings Würfen): Ziel 20, seitliche Abweichung in Feldern
+// normalverteilt, die 3 Pfeile eines Wurfs ziehen in dieselbe Richtung, ab und zu ein Ausreißer irgendwohin.
+// Meist Single, Triple erst bei starken Spielern, selten neben die Scheibe. Blind: über die ganze Scheibe verteilt,
+// aber meist noch drauf. Die Streuung wird so gewählt, dass der eingestellte Schnitt je 3 Pfeile herauskommt.
+const WILD=.05,PD=.03,pMiss0=a=>Math.min(.15,.03+Math.max(0,45-a)*.004),pT=a=>Math.min(.25,.015+Math.max(0,a-35)*.005);
+function phi(z){const x=z/Math.SQRT2,t=1/(1+.3275911*Math.abs(x)),y=1-((((1.061405429*t-1.453152027)*t+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-x*x);return .5*(1+(x<0?-y:y))}
+function ringProbs(sd){const p=Array(20).fill(WILD/20);for(let j=-60;j<=60;j++)p[((j%20)+20)%20]+=(1-WILD)*(phi((j+.5)/sd)-phi((j-.5)/sd));return p}
+function botExp(sd,a,pm){const p=ringProbs(sd);return ND*(1-(pm??pMiss0(a)))*(1+2*pT(a)+PD)*p.reduce((x,q,i)=>x+q*RING[i],0)}
+const SDC={};
+// Streuung und Daneben-Anteil je Schnitt: Streuung so breit wie nötig (bis 2,5 Felder); reicht das nicht
+// (sehr schwache Spieler), gehen mehr Pfeile daneben
+function botFit(a){if(SDC[a])return SDC[a];let lo=.12,hi=2.5,pm=pMiss0(a);
+  if(botExp(lo,a)<=a)return SDC[a]={sd:lo,pm};
+  if(botExp(hi,a)>=a){pm=Math.min(.6,1-a/botExp(hi,a,0));return SDC[a]={sd:hi,pm}}
+  for(let i=0;i<40;i++){const m=(lo+hi)/2;if(botExp(m,a)>a)lo=m;else hi=m}return SDC[a]={sd:(lo+hi)/2,pm}}
+const botSd=a=>botFit(a).sd,pMiss=a=>botFit(a).pm;
+function botDart(bot,blind,lean){
+  const a=bot.avg,bf=(G&&G.blindF)||C.blindF,sd=blind?Math.min(9,botSd(a)*bf*3.4):botSd(a);
+  if(Math.random()<pMiss(a)*(blind?1.3:1))return '0';
+  let k;
+  if(Math.random()<WILD){if(Math.random()<.06)return Math.random()<.25?'D25':'S25';k=Math.floor(Math.random()*20)}
+  else k=Math.round(sd*(.35*lean+.937*gauss()));
+  const n=RING[((k%20)+20)%20],u=Math.random(),t=pT(a)*(blind?.4:1);
+  return (u<t?'T':u<t+PD?'D':'S')+n;
 }
-function botDart(bot,blind){const s=sigmaFor(bot.avg)*(blind?C.blindF:1),[ax,ay]=aimPt(20);return hitAt(ax+gauss()*s,ay+gauss()*s)}
-function botBull(bot){const s=sigmaFor(bot.avg);return Math.hypot(gauss()*s,gauss()*s)}
+// Ausbullen: Abstand zur Mitte in mm, typisch 3–8 cm
+function botBull(bot){const s=14+24*Math.min(3,botSd(bot.avg));return Math.hypot(gauss()*s,gauss()*s)}
 const BULLS=[['Bull',0,R.bull],['25',R.bull,R.obull],['Knapp',R.obull,30],['Mittel',30,60],['Weit',60,110],['Daneben',170,220]];
 function bullLabel(mm){return mm<=R.bull?'Bull':mm<=R.obull?'25':(mm/10).toFixed(1).replace('.',',')+' cm'}
 
@@ -166,9 +176,9 @@ function step(){
 }
 const delay=k=>({l:900,n:450,s:0}[C.speed]??450)*k;
 function botThrow(pid){
-  const r=curRound(),t=r.throws[pid],bot=G.bots.find(b=>b.id===pid);
+  const r=curRound(),t=r.throws[pid],bot=G.bots.find(b=>b.id===pid),lean=gauss();
   const go=()=>{
-    t.d.push(botDart(bot,t.b));
+    t.d.push(botDart(bot,t.b,lean));
     if(t.d.length<ND){render();botTimer=setTimeout(go,delay(1));return}
     botTimer=null;r.idx++;saveGame();speak(bot.name+' '+sumD(t.d));
     botTimer=setTimeout(()=>{botTimer=null;step()},delay(1.6));render();
@@ -199,13 +209,18 @@ function gameDart(code){
 }
 // Zurück nimmt deinen letzten Pfeil dieser Runde zurück; wer nach dir dran war, wirft neu
 function gameUndo(){
-  const r=curRound();if(!r)return;
+  let r=curRound();if(!r)return;
+  // noch nichts geworfen in dieser Runde: zurück in die letzte Runde (die neue fällt weg)
+  if(!(r.throws.me&&r.throws.me.d.length)&&prevMine()){G.rounds.pop();r=curRound()}
   const me=r.order.indexOf('me'),t=r.throws.me;
   if(!t||!t.d.length)return toast('Nichts zum Zurücknehmen');
   clearTimeout(botTimer);botTimer=null;clearTimeout(nextTimer);nextTimer=null;
   r.phase='throw';r.loser=null;r.bull=null;r.idx=me;t.d.pop();for(const p of r.order.slice(me+1))delete r.throws[p];
   saveGame();render();toast('Zurückgenommen');
 }
+// deine Pfeile der letzten Runde, solange du in der neuen noch nichts geworfen hast
+function prevMine(){if(!G||G.rounds.length<2)return null;const r=curRound();if(r.throws.me&&r.throws.me.d.length)return null;
+  const p=G.rounds[G.rounds.length-2],t=p.throws.me;return t&&t.d.length?{n:p.n,t}:null}
 function myBull(mm){const r=curRound();if(!r||r.phase!=='bull'||!r.bull.cand.includes('me')||r.bull.mm.me!=null)return;r.bull.mm.me=mm;saveGame();step()}
 function myBullBand(i){const[,a,b]=BULLS[i];myBull(a+Math.random()*(b-a))}
 function endGame(){if(!G)return;clearTimeout(nextTimer);clearTimeout(botTimer);botTimer=null;G.ended=Date.now();const r=curRound();if(r&&r.phase!=='done')G.rounds.pop();saveGame();G=null;render()}
@@ -283,7 +298,11 @@ for(const s of ['sheet','isheet'])$(s).addEventListener('click',e=>{if(e.target=
 
 /* ---------------- Sprache ---------------- */
 // Wörter -> Codes steht in speech.js (mit Tests in test/)
-const parse=text=>Speech.parse(text,{bull:view==='vGame'&&bullPending()});
+function needDarts(){
+  if(view==='vGame'){const r=curRound(),t=r&&r.throws.me;return myTurn()&&t?ND-t.d.length:ND}
+  return C.cold?1:ND-cur.length;
+}
+const parse=(text,raw)=>Speech.parse(text,{bull:view==='vGame'&&bullPending(),need:raw?0:needDarts()});
 const bullPending=()=>{const r=curRound();return !!(G&&r&&r.phase==='bull'&&r.bull.cand.includes('me')&&r.bull.mm.me==null)};
 function apply(text){return run(parse(text))}
 function run(acts){
@@ -322,7 +341,7 @@ function startRec(){
       else{interim+=t;ii=i}}
     if(interim&&!hearing()){$('heard').textContent=interim;
       clearTimeout(earlyT);const txt=interim,idx=ii;
-      earlyT=setTimeout(()=>{if(hearing())return;const acts=parse(txt),done=idx===early.i?early.n:0;
+      earlyT=setTimeout(()=>{if(hearing())return;const acts=parse(txt,true),done=idx===early.i?early.n:0;
         if(acts.length>=3&&acts.length>done&&acts.every(Speech.isDart)){run(acts.slice(done));early={i:idx,n:acts.length}}},400)}};
   rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;micUi();toast('Mikrofon nicht erlaubt')}};
   rec.onend=()=>{rec=null;if(!want)return;const quick=Date.now()-lastStart<1500;fails=quick?fails+1:0;
@@ -420,12 +439,14 @@ function renderGame(){
   $('gRound').textContent='Runde '+r.n;
   const tot=G.rounds.filter(x=>x.loser).length;
   $('gStatus').textContent=(G.bots.length+1)+' Spieler · '+tot+' Shots verteilt';
+  const pv=prevMine();
   $('board').innerHTML=r.order.map((p,i)=>{
     const t=r.throws[p],s=t?sumD(t.d):null,now=r.phase==='throw'&&i===r.idx,sh=shotsOf(G,p),bot=G.bots.find(b=>b.id===p);
     return `<div class="pl${now?' now':''}${r.loser===p?' lost':''}"><span class="i">${i+1}</span>`+
       `<span class="n">${esc(pname(p))}${bot?` <small>Ø${bot.avg}</small>`:''}${t&&t.b?'<span class="eye">Augen zu</span>':''}${sh?`<span class="shots">🥃${sh}</span>`:''}</span>`+
+      (p==='me'&&pv?`<span class="dd prev">R${pv.n}: ${pv.t.d.map(label).join(' ')}</span><span class="sc prev">${sumD(pv.t.d)}</span></div>`:
       `<span class="dd">${t?t.d.map(label).join(' '):''}</span>`+
-      `<span class="sc${s!==null&&t.d.length===ND&&s<=25?' low':''}">${t&&t.d.length?s:''}</span></div>`;
+      `<span class="sc${s!==null&&t.d.length===ND&&s<=25?' low':''}">${t&&t.d.length?s:''}</span></div>`);
   }).join('');
   let h='';
   if(r.phase==='throw'){
@@ -446,6 +467,7 @@ function renderGame(){
     h+=mine3(r)+`<button class="btn main" id="gNext">Nächste Runde</button>`;
   }
   if(r.throws.me&&r.throws.me.d.length)h+=`<button class="btn undo" id="gUndo">↶ Zurück</button>`;
+  else if(pv)h+=`<button class="btn undo" id="gUndo">↶ Zurück in Runde ${pv.n}</button>`;
   $('turn').innerHTML=h;
   $('gActs').innerHTML=`<div class="seg" id="gSpeed"><button data-s="l">Langsam</button><button data-s="n">Normal</button><button data-s="s">Sofort</button></div><button id="gEnd">Spiel beenden</button>`;
   [...$('gSpeed').children].forEach(b=>b.classList.toggle('on',b.dataset.s===C.speed));

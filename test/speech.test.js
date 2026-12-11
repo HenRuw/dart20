@@ -58,6 +58,23 @@ const T=[
   ['knapp',['B2'],{bull:true}],
   ['Hallo wie geht es',[]],
   ['weiter',['NEXT']],
+  // „eins drei“ -> Google „13“: zerlegen, wenn sonst Pfeile zum vollen Wurf fehlen
+  ['13 20',['S1','S3','S20'],{need:3}],
+  ['13',['S1','S3'],{need:3}],
+  ['13',['S13'],{need:1}],
+  ['13 20 5',['S13','S20','S5'],{need:3}],
+  ['20 13',['S20','S1','S3'],{need:3}],
+  ['20 15',['S20','S1','S5'],{need:3}],
+  ['1520',['S15','S20']],
+  ['1520',['S1','S5','S20'],{need:3}],
+  ['11 5',['S1','S1','S5'],{need:3}],
+  ['10 20',['S1','0','S20'],{need:3}],
+  ['57 20',['S5','S7','S20'],{need:3}],
+  ['19 20',['S19','S20'],{need:3}],
+  ['dreizehn zwanzig',['S13','S20'],{need:3}],
+  ['triple 13 20',['T13','S20'],{need:3}],
+  ['13 13',['S1','S3','S13'],{need:3}],
+  ['20 13',['S20','S13'],{need:2}],
 ];
 let bad=0;
 for(const [txt,exp,ctx] of T){const got=parse(txt,ctx);
