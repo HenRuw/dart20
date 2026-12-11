@@ -108,7 +108,9 @@ td.d{font-family:"Barlow Condensed",sans-serif;font-size:18px;text-align:left;le
 .setrow b{font:800 22px "Barlow Condensed",sans-serif}
 .ghead{display:flex;align-items:baseline;gap:10px;margin:12px 0 8px}
 .ghead .num{font-size:26px;font-weight:800}
-.ghead span:last-child{color:var(--mut)}
+#gStatus{color:var(--mut);flex:1}
+.hp{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--pan);color:var(--ink);font:700 15px "Barlow Condensed",sans-serif;cursor:pointer;white-space:nowrap}
+.hp.on{background:var(--ink);color:var(--blk)}
 .pl{display:grid;grid-template-columns:22px 1fr auto auto;gap:8px;align-items:center;padding:8px 10px;border-radius:12px;border:1px solid transparent}
 .pl.now{border-color:var(--ink);background:var(--pan)}
 .pl.lost{border-color:var(--red)}

@@ -441,7 +441,9 @@ function renderGame(){
   $('setup').hidden=!!G;$('play').hidden=!G;
   if(!G){$('padBox').style.display='none';return renderSetup()}
   const r=curRound(),mine=myTurn();
-  $('padBox').style.display=mine?'':'none';
+  const hp=localStorage.getItem('dart.hidepad')==='1';
+  $('padBox').style.display=mine&&!hp?'':'none';
+  $('hidePad').classList.toggle('on',hp);$('hidePad').setAttribute('aria-pressed',hp);$('hidePad').textContent=hp?'Tasten an':'Tasten aus';
   $('gRound').textContent='Runde '+r.n;
   const tot=G.rounds.filter(x=>x.loser).length;
   $('gStatus').textContent=(G.bots.length+1)+' Spieler · '+tot+' Shots verteilt';
@@ -457,7 +459,7 @@ function renderGame(){
     const p=r.order[r.idx],b=blindAt(r,r.idx);
     if(p==='me'){const t=r.throws.me||{d:[]};
       h+=`<div class="banner${b?' blind':''}"><div class="big">${b?'Augen zu!':'Du bist dran'}</div>${b?`<div class="sub">${esc(trig(r))}</div>`:''}</div>`;
-      h+=`<div class="cur">${[0,1,2].map(i=>{const c=t.d[i];return `<div class="slot num${c?' f':''}${c&&wedge(c)?' w':''}${c&&i===t.d.length-1&&Date.now()-lastNew<500?' new':''}">${c?esc(label(c)):i+1}</div>`}).join('')}<div class="slot sum num">${t.d.length?sumD(t.d):''}</div></div>`;
+      if(!hp)h+=`<div class="cur">${[0,1,2].map(i=>{const c=t.d[i];return `<div class="slot num${c?' f':''}${c&&wedge(c)?' w':''}${c&&i===t.d.length-1&&Date.now()-lastNew<500?' new':''}">${c?esc(label(c)):i+1}</div>`}).join('')}<div class="slot sum num">${t.d.length?sumD(t.d):''}</div></div>`;
     }else if(p){h+=`<div class="banner${b?' blind':''}"><div class="big">${esc(pname(p))} wirft${b?' blind':''}</div></div>`}
   }else if(r.phase==='bull'){
     const c=r.bull.cand,lo=sumD(r.throws[c[0]].d);
@@ -490,6 +492,7 @@ function renderTotals(){
 let endArm=0;
 $('vGame').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
+  if(t.id==='hidePad'){localStorage.setItem('dart.hidepad',localStorage.getItem('dart.hidepad')==='1'?'0':'1');return render()}
   if(t.id==='gNext')nextRound();
   else if(t.dataset.bull!=null)myBullBand(+t.dataset.bull);
   else if(t.dataset.s){C.speed=t.dataset.s;saveCfg();render()}
