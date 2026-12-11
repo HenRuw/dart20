@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Dart</title>
 <meta name="theme-color" content="#121110">
-<link rel="manifest" href="manifest.json">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dart">
+<link rel="manifest" href="manifest.json" crossorigin="use-credentials">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -17,6 +21,7 @@
 <header>
   <h1 id="title">Training</h1>
   <span class="sync" id="sync" title="Synchron"></span>
+  <button class="icb" id="fs" aria-label="Vollbild"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   <button class="mic" id="mic" aria-label="Zuhören" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1A7 7 0 0 0 19 12h-2Z"/></svg><span id="micT">Zuhören</span></button>
 </header>
 <div class="bar">
@@ -28,7 +33,6 @@
 <section id="vTrain" class="view">
   <div class="opts">
     <div class="seg" role="group" aria-label="Übung"><button id="tS" class="on">Serie</button><button id="tC">Kalter Pfeil</button></div>
-    <div class="seg" role="group" aria-label="Pfeile"><button id="n3">3</button><button id="n4">4</button></div>
     <div class="seg" role="group" aria-label="Augen"><button id="mO" class="on">Offen</button><button id="mB" class="bl">Blind</button></div>
   </div>
   <div class="cur" id="cur"></div>
@@ -60,7 +64,7 @@
 <section id="vStats" class="view" hidden>
   <div class="opts"><div class="seg" id="range" role="group" aria-label="Zeitraum"><button data-r="7">7 Tage</button><button data-r="30" class="on">30 Tage</button><button data-r="0">Alles</button></div></div>
   <div class="kpis" id="sKpi"></div>
-  <h2>Verteilung je 4 Pfeile</h2>
+  <h2>Verteilung je Wurf</h2>
   <div class="chart" id="sDist"></div>
   <h2>Verlauf</h2>
   <div class="chart" id="sLine"></div>
@@ -100,6 +104,11 @@
   <div class="seg" id="mult"><button data-m="S" class="on">Single</button><button data-m="D">Double</button><button data-m="T">Triple</button></div>
   <div class="grid" id="nums"></div>
   <div class="tools"><button id="close">Abbrechen</button></div>
+</div></div>
+<div class="sheet" id="fsheet"><div class="ios">
+  <div class="big">Vollbild auf dem iPhone</div>
+  <ol><li>Teilen <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9"/></svg> antippen</li><li>„Zum Home-Bildschirm“</li><li>Dart vom Home-Bildschirm öffnen, einmal anmelden</li></ol>
+  <div class="tools"><button id="fclose">OK</button></div>
 </div></div>
 <div class="tip" id="tip"></div>
 <div class="toast" id="toast"></div>

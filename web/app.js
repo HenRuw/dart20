@@ -53,10 +53,10 @@ $('sync').addEventListener('click',()=>{if(syncState==='login')location.href='/l
 
 /* ---------------- Einstellungen ---------------- */
 const NAMES=['Kalle','Bine','Ole','Mia','Hotte','Jule','Paule','Tine','Ede','Lotte'];
-const PRESETS=[['Anfänger',25],['Kneipe',40],['Gut',55],['Profi',75]];
+const PRESETS=[['Anfänger',20],['Kneipe',32],['Gut',45],['Profi',60]];
 function cfg(){
   const c=Object.assign({target:20,nT:3,cold:false,blind:false,blindF:1.8,speed:'n',bots:null},getDoc('cfg')||{});
-  if(!Array.isArray(c.bots)||c.bots.length<3)c.bots=[{name:'Kalle',avg:40},{name:'Bine',avg:40},{name:'Ole',avg:40}];
+  if(!Array.isArray(c.bots)||c.bots.length<3)c.bots=[{name:'Kalle',avg:32},{name:'Bine',avg:32},{name:'Ole',avg:32}];
   return c;
 }
 let C=cfg();
@@ -77,6 +77,7 @@ function offVis(c){
   if(Math.abs(a)<=Math.abs(b))return Math.abs(a)<=5?a:null;
   return Math.abs(b)<=5?-b:null;
 }
+const ND=3; // Pfeile pro Person und Wurf
 // Verlustrisiko je Summe (3 Pfeile): 45+ 5 %, 35–44 20 %, 26–34 40 %, ≤25 70 %
 const risk=x=>x>=45?.05:x>=35?.2:x>=26?.4:.7;
 const BASE={no20:.25,u35:.36,risk:.26};
@@ -100,14 +101,14 @@ function hitAt(x,y){
 function aimPt(n){const a=RING.indexOf(n)*18*Math.PI/180,r=(R.tin+R.tout)/2;return[r*Math.sin(a),r*Math.cos(a)]}
 let spare=null;
 function gauss(){if(spare!==null){const s=spare;spare=null;return s}let u=0,v=0;while(!u)u=Math.random();v=Math.random();const m=Math.sqrt(-2*Math.log(u));spare=m*Math.sin(2*Math.PI*v);return m*Math.cos(2*Math.PI*v)}
-// Streuung (mm) -> erwartete Punkte je 4 Pfeile auf T20, einmal vorberechnet
+// Streuung (mm) -> erwartete Punkte je 3 Pfeile auf T20, einmal vorberechnet
 const CAL=(()=>{
   let seed=12345;const rng=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
   const g=()=>{let u=0;while(!u)u=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*rng())};
   const [ax,ay]=aimPt(20),out=[];let prev=Infinity;
   for(let i=0;i<48;i++){const s=3*Math.pow(1.1,i);let t=0;const N=5000;
     for(let j=0;j<N;j++)t+=val(hitAt(ax+g()*s,ay+g()*s));
-    const a=Math.min(prev,t/N*4);prev=a;out.push([s,a])}
+    const a=Math.min(prev,t/N*ND);prev=a;out.push([s,a])}
   return out;
 })();
 function sigmaFor(avg4){
@@ -133,8 +134,8 @@ const saveGame=()=>setDoc('game:'+G.id,G);
 const pname=pid=>pid==='me'?'Du':(G.bots.find(b=>b.id===pid)||{}).name||'?';
 const curRound=()=>G&&G.rounds[G.rounds.length-1];
 function shotsOf(g,pid){return g.rounds.filter(r=>r.loser===pid).length}
-function trig(r){for(let i=0;i<r.idx;i++){const p=r.order[i],t=r.throws[p];if(t&&t.d.length===4&&sumD(t.d)<=25)return pname(p)+': '+sumD(t.d)}return ''}
-function blindAt(r,idx){for(let i=0;i<idx;i++){const t=r.throws[r.order[i]];if(t&&t.d.length===4&&sumD(t.d)<=25)return true}return false}
+function trig(r){for(let i=0;i<r.idx;i++){const p=r.order[i],t=r.throws[p];if(t&&t.d.length===ND&&sumD(t.d)<=25)return pname(p)+': '+sumD(t.d)}return ''}
+function blindAt(r,idx){for(let i=0;i<idx;i++){const t=r.throws[r.order[i]];if(t&&t.d.length===ND&&sumD(t.d)<=25)return true}return false}
 function newGame(){
   const bots=C.bots.map((b,i)=>({id:'b'+i,name:(b.name||NAMES[i]).slice(0,20),avg:b.avg}));
   const order=['me',...bots.map(b=>b.id)].sort(()=>Math.random()-.5);
@@ -165,7 +166,7 @@ function botThrow(pid){
   const r=curRound(),t=r.throws[pid],bot=G.bots.find(b=>b.id===pid);
   const go=()=>{
     t.d.push(botDart(bot,t.b));
-    if(t.d.length<4){render();botTimer=setTimeout(go,delay(1));return}
+    if(t.d.length<ND){render();botTimer=setTimeout(go,delay(1));return}
     botTimer=null;r.idx++;saveGame();
     botTimer=setTimeout(()=>{botTimer=null;step()},delay(1.6));render();
   };
@@ -187,9 +188,9 @@ function announce(){if(navigator.vibrate)try{navigator.vibrate([60,60,120])}catc
 function nextRound(){const r=curRound();if(!r||r.phase!=='done')return;startRound([...r.order.filter(p=>p!==r.loser),r.loser])}
 function myTurn(){const r=curRound();return !!(G&&!G.ended&&r&&r.phase==='throw'&&r.order[r.idx]==='me')}
 function gameDart(code){
-  if(!myTurn())return;const r=curRound(),t=r.throws.me=r.throws.me||{d:[],b:blindAt(r,r.idx)};if(t.d.length>=4)return;
+  if(!myTurn())return;const r=curRound(),t=r.throws.me=r.throws.me||{d:[],b:blindAt(r,r.idx)};if(t.d.length>=ND)return;
   t.d.push(code);
-  if(t.d.length===4){r.idx++;saveGame();clearTimeout(botTimer);botTimer=setTimeout(()=>{botTimer=null;step()},Math.max(1200,delay(2)));render();return}
+  if(t.d.length===ND){r.idx++;saveGame();clearTimeout(botTimer);botTimer=setTimeout(()=>{botTimer=null;step()},Math.max(1200,delay(2)));render();return}
   saveGame();render();
 }
 function gameUndo(){
@@ -213,7 +214,7 @@ function add(code){
   if(view==='vGame'){if(G&&myTurn())gameDart(code);else toast('Du bist nicht dran');return}
   const k=today(),d=day(k);
   if(C.cold){d.cold.push({t:Date.now(),b:C.blind,c:code});saveDay(k,d)}
-  else{cur.push(code);if(cur.length>=C.nT){d.series.push({t:Date.now(),b:C.blind,d:cur});cur=[];saveDay(k,d)}}
+  else{cur.push(code);if(cur.length>=ND){d.series.push({t:Date.now(),b:C.blind,d:cur});cur=[];saveDay(k,d)}}
   saveCur();render();
 }
 function undo(){
@@ -360,31 +361,25 @@ function sideHtml(a){
 const tone=(v,goal,base)=>v<=goal?'ok':v>base?'bad':'';
 const kpi=(l,v,cls,s,w)=>`<div class="kpi${w?' wide':''}"><div class="l">${l}</div><div class="v ${cls||''}">${v}</div>${s?`<div class="s">${s}</div>`:''}</div>`;
 function renderTrain(){
-  seg('tS',!C.cold);seg('tC',C.cold);seg('mO',!C.blind);seg('mB',C.blind);seg('n3',C.nT===3);seg('n4',C.nT===4);
-  $('n3').parentElement.hidden=C.cold;
-  const td=day(today()),cur$=$('cur');
-  cur$.className='cur'+(C.cold?' cold':C.nT===4?' c4':'');
+  seg('tS',!C.cold);seg('tC',C.cold);seg('mO',!C.blind);seg('mB',C.blind);  const td=day(today()),cur$=$('cur');
+  cur$.className='cur'+(C.cold?' cold':'');
   $('kh').textContent='Heute · '+(C.blind?'blind':'offen');
   if(C.cold){
     const last=td.cold.filter(x=>x.b===C.blind).slice(-10);let h='';
     for(let i=0;i<10;i++){const c=last[i]&&last[i].c;h+=`<div class="slot num${c?' f':''}${c&&wedge(c)?' w':''}">${c?esc(label(c)):''}</div>`}
     cur$.innerHTML=h+`<div class="slot sum num">${last.filter(x=>wedge(x.c)).length}/${last.length}</div>`;
   }else{
-    let h='';for(let i=0;i<C.nT;i++){const c=cur[i];h+=`<div class="slot num${c?' f':''}${c&&wedge(c)?' w':''}">${c?esc(label(c)):i+1}</div>`}
+    let h='';for(let i=0;i<ND;i++){const c=cur[i];h+=`<div class="slot num${c?' f':''}${c&&wedge(c)?' w':''}">${c?esc(label(c)):i+1}</div>`}
     cur$.innerHTML=h+`<div class="slot sum num">${cur.length?sumD(cur):''}</div>`;
   }
-  const mine=td.series.filter(s=>s.b===C.blind&&s.d.length===C.nT),s=sstat(mine),cd=td.cold.filter(x=>x.b===C.blind).map(x=>x.c),o=!C.blind;
+  const mine=td.series.filter(s=>s.b===C.blind&&s.d.length===ND),s=sstat(mine),cd=td.cold.filter(x=>x.b===C.blind).map(x=>x.c),o=!C.blind;
   let h='';
   if(s){
-    if(C.nT===3){
-      h+=kpi('Serien ohne 20/19',pct(s.no20),o?tone(s.no20,.1,BASE.no20):'',o?'Ziel unter 10 %':'');
-      h+=kpi('Serien unter 35',pct(s.u35),o?tone(s.u35,.2,BASE.u35):'',o?'Ziel unter 20 %':'');
-      h+=kpi('Verlustrisiko',pct(s.risk),o?tone(s.risk,.2,BASE.risk):'');
-    }else{
-      h+=kpi('Serien ≤ 25',pct(s.le25),s.le25<=.1?'ok':s.le25>.25?'bad':'');
-      h+=kpi('Serien ohne 20/19',pct(s.no20),s.no20<=.1?'ok':'');
-    }
-    h+=kpi('Schnitt · Tiefst',f1(s.avg)+' · '+s.min,'',s.n+' Serien',C.nT===4);
+    h+=kpi('Würfe ≤ 25',pct(s.le25),o?tone(s.le25,.08,.2):'',o?'Ziel unter 8 %':'');
+    h+=kpi('Würfe unter 35',pct(s.u35),o?tone(s.u35,.2,BASE.u35):'',o?'Ziel unter 20 %':'');
+    h+=kpi('Ohne 20/19',pct(s.no20),o?tone(s.no20,.1,BASE.no20):'',o?'Ziel unter 10 %':'');
+    h+=kpi('Verlustrisiko',pct(s.risk),o?tone(s.risk,.2,BASE.risk):'');
+    h+=kpi('Schnitt · Tiefst',f1(s.avg)+' · '+s.min,'',s.n+' Würfe',true);
   }else h+=`<div class="kpi wide"><div class="empty">Noch keine Serie</div></div>`;
   if(cd.length)h+=kpi('Kalter Pfeil in 20/19',pct(cd.filter(wedge).length/cd.length),'',cd.length+' Pfeile');
   h+=`<div class="kpi wide"><div class="l">Seitliche Abweichung</div><div class="side">${sideHtml(sideOf([...(s?s.darts:[]),...cd]))}</div></div>`;
@@ -402,8 +397,6 @@ $('tS').addEventListener('click',()=>{C.cold=false;saveCfg();render()});
 $('tC').addEventListener('click',()=>{C.cold=true;saveCfg();render()});
 $('mO').addEventListener('click',()=>{C.blind=false;saveCfg();render()});
 $('mB').addEventListener('click',()=>{C.blind=true;saveCfg();render()});
-$('n3').addEventListener('click',()=>{C.nT=3;cur=cur.slice(0,2);saveCur();saveCfg();render()});
-$('n4').addEventListener('click',()=>{C.nT=4;saveCfg();render()});
 
 /* ---- Spiel ---- */
 function renderGame(){
@@ -419,14 +412,14 @@ function renderGame(){
     return `<div class="pl${now?' now':''}${r.loser===p?' lost':''}"><span class="i">${i+1}</span>`+
       `<span class="n">${esc(pname(p))}${bot?` <small>Ø${bot.avg}</small>`:''}${t&&t.b?'<span class="eye">Augen zu</span>':''}${sh?`<span class="shots">🥃${sh}</span>`:''}</span>`+
       `<span class="dd">${t?t.d.map(label).join(' '):''}</span>`+
-      `<span class="sc${s!==null&&t.d.length===4&&s<=25?' low':''}">${t&&t.d.length?s:''}</span></div>`;
+      `<span class="sc${s!==null&&t.d.length===ND&&s<=25?' low':''}">${t&&t.d.length?s:''}</span></div>`;
   }).join('');
   let h='';
   if(r.phase==='throw'){
     const p=r.order[r.idx],b=blindAt(r,r.idx);
     if(p==='me'){const t=r.throws.me||{d:[]};
       h+=`<div class="banner${b?' blind':''}"><div class="big">${b?'Augen zu!':'Du bist dran'}</div>${b?`<div class="sub">${esc(trig(r))}</div>`:''}</div>`;
-      h+=`<div class="cur c4">${[0,1,2,3].map(i=>{const c=t.d[i];return `<div class="slot num${c?' f':''}${c&&wedge(c)?' w':''}">${c?esc(label(c)):i+1}</div>`}).join('')}<div class="slot sum num">${t.d.length?sumD(t.d):''}</div></div>`;
+      h+=`<div class="cur">${[0,1,2].map(i=>{const c=t.d[i];return `<div class="slot num${c?' f':''}${c&&wedge(c)?' w':''}">${c?esc(label(c)):i+1}</div>`}).join('')}<div class="slot sum num">${t.d.length?sumD(t.d):''}</div></div>`;
     }else if(p){h+=`<div class="banner${b?' blind':''}"><div class="big">${esc(pname(p))} wirft${b?' blind':''}</div></div>`}
   }else if(r.phase==='bull'){
     const c=r.bull.cand,lo=sumD(r.throws[c[0]].d);
@@ -446,7 +439,7 @@ function renderGame(){
 }
 function gameRows(g){
   const ids=['me',...g.bots.map(b=>b.id)];
-  return ids.map(p=>{const th=g.rounds.map(r=>r.throws[p]).filter(t=>t&&t.d.length===4);
+  return ids.map(p=>{const th=g.rounds.map(r=>r.throws[p]).filter(t=>t&&t.d.length===ND);
     const o=th.filter(t=>!t.b),b=th.filter(t=>t.b),av=a=>a.length?f1(a.reduce((x,t)=>x+sumD(t.d),0)/a.length):'–';
     return{p,shots:g.rounds.filter(r=>r.loser===p).length,avg:av(o),bavg:av(b),low:th.filter(t=>sumD(t.d)<=25).length,n:th.length}}).sort((a,b)=>b.shots-a.shots);
 }
@@ -464,7 +457,7 @@ $('vGame').addEventListener('click',e=>{
   else if(t.dataset.s){C.speed=t.dataset.s;saveCfg();render()}
   else if(t.id==='gEnd'){if(Date.now()-endArm>3000){endArm=Date.now();t.textContent='Nochmal tippen zum Beenden';return}endGame()}
   else if(t.id==='gStart'){newGame()}
-  else if(t.id==='bAdd'){if(C.bots.length<7){C.bots.push({name:NAMES.find(n=>!C.bots.some(b=>b.name===n))||'Bot',avg:40});saveCfg();render()}}
+  else if(t.id==='bAdd'){if(C.bots.length<7){C.bots.push({name:NAMES.find(n=>!C.bots.some(b=>b.name===n))||'Bot',avg:32});saveCfg();render()}}
   else if(t.dataset.rm!=null){C.bots.splice(+t.dataset.rm,1);saveCfg();render()}
   else if(t.dataset.pre!=null){C.bots[+t.dataset.bi].avg=+t.dataset.pre;saveCfg();render()}
 });
@@ -479,7 +472,7 @@ function renderSetup(){
   let h='<h2>Gegner</h2><div class="bots">';
   C.bots.forEach((b,i)=>{
     h+=`<div class="bot"><input type="text" data-nm="${i}" value="${esc(b.name)}" maxlength="20" aria-label="Name"><span class="avg">${b.avg}</span>`+
-      `<input type="range" min="10" max="120" step="1" value="${b.avg}" data-avg="${i}" aria-label="Schnitt je 4 Pfeile">`+
+      `<input type="range" min="5" max="100" step="1" value="${b.avg}" data-avg="${i}" aria-label="Schnitt je 3 Pfeile">`+
       `<div class="chips">${PRESETS.map(([n,v])=>`<button data-bi="${i}" data-pre="${v}" class="${b.avg===v?'on':''}">${n} ${v}</button>`).join('')}${C.bots.length>3?`<button class="x" data-rm="${i}" aria-label="Entfernen">✕</button>`:''}</div></div>`;
   });
   h+='</div>';
@@ -502,27 +495,27 @@ function allSeries(){
   for(const k of Object.keys(st.docs)){
     const v=getDoc(k);if(!v)continue;
     if(k.startsWith('day:')){const d=k.slice(4);if(d<from)continue;for(const s of v.series||[])out.push({day:d,t:s.t,b:!!s.b,d:s.d,src:'t'});for(const c of v.cold||[])out.push({day:d,t:c.t,b:!!c.b,d:[c.c],src:'c'})}
-    else if(k.startsWith('game:')){const d=dkey(new Date(v.start));if(d<from)continue;for(const r of v.rounds){const t=r.throws.me;if(t&&t.d.length===4)out.push({day:d,t:v.start,b:!!t.b,d:t.d,src:'g'})}}
+    else if(k.startsWith('game:')){const d=dkey(new Date(v.start));if(d<from)continue;for(const r of v.rounds){const t=r.throws.me;if(t&&t.d.length===ND)out.push({day:d,t:v.start,b:!!t.b,d:t.d,src:'g'})}}
   }
   return out;
 }
-const per4=list=>{const ds=list.flatMap(s=>s.d);return ds.length?sumD(ds)/ds.length*4:null};
+const per3=list=>{const ds=list.flatMap(s=>s.d);return ds.length?sumD(ds)/ds.length*ND:null};
 function tipOn(el,html){
   el.addEventListener('pointermove',e=>{const tip=$('tip');tip.innerHTML=html();tip.classList.add('show');
     const w=tip.offsetWidth;tip.style.left=Math.min(innerWidth-w-8,Math.max(8,e.clientX-w/2))+'px';tip.style.top=(e.clientY-tip.offsetHeight-14)+'px'});
   el.addEventListener('pointerleave',()=>$('tip').classList.remove('show'));
 }
 function renderStats(){
-  const all=allSeries(),ser=all.filter(s=>s.src!=='c'),o=ser.filter(s=>!s.b),b=ser.filter(s=>s.b),f4=ser.filter(s=>s.d.length===4);
+  const all=allSeries(),ser=all.filter(s=>s.src!=='c'),o=ser.filter(s=>!s.b),b=ser.filter(s=>s.b),f4=ser.filter(s=>s.d.length===ND);
   const q25=l=>l.length?pct(l.filter(s=>sumD(s.d)<=25).length/l.length):'–';
-  const po=per4(o),pb=per4(b),darts=all.flatMap(s=>s.d);
+  const po=per3(o),pb=per3(b),darts=all.flatMap(s=>s.d);
   let h='';
-  h+=kpi('Ø je 4 Pfeile',`<span class="o">${po==null?'–':f1(po)}</span> · <span class="b">${pb==null?'–':f1(pb)}</span>`,'','offen · blind');
-  h+=kpi('≤ 25 bei 4 Pfeilen',`<span class="o">${q25(f4.filter(s=>!s.b))}</span> · <span class="b">${q25(f4.filter(s=>s.b))}</span>`,'','offen · blind');
+  h+=kpi('Ø je 3 Pfeile',`<span class="o">${po==null?'–':f1(po)}</span> · <span class="b">${pb==null?'–':f1(pb)}</span>`,'','offen · blind');
+  h+=kpi('Würfe ≤ 25',`<span class="o">${q25(f4.filter(s=>!s.b))}</span> · <span class="b">${q25(f4.filter(s=>s.b))}</span>`,'','offen · blind');
   h+=kpi('Pfeile',darts.length,'',ser.length+' Serien · '+all.filter(s=>s.src==='g').length+' im Spiel');
-  h+=kpi('Bester Abend',(()=>{const by={};for(const s of o)(by[s.day]=by[s.day]||[]).push(s);let best=null,bd='';for(const[d,l] of Object.entries(by))if(l.length>=5){const v=per4(l);if(best===null||v>best){best=v;bd=d}}return best===null?'–':f1(best)+' <small class="s">'+(+bd.slice(8))+'.'+(+bd.slice(5,7))+'.</small>'})(),'','Ø je 4, offen, ab 5 Serien');
+  h+=kpi('Bester Abend',(()=>{const by={};for(const s of o)(by[s.day]=by[s.day]||[]).push(s);let best=null,bd='';for(const[d,l] of Object.entries(by))if(l.length>=5){const v=per3(l);if(best===null||v>best){best=v;bd=d}}return best===null?'–':f1(best)+' <small class="s">'+(+bd.slice(8))+'.'+(+bd.slice(5,7))+'.</small>'})(),'','offen, ab 5 Serien');
   $('sKpi').innerHTML=h;
-  renderDist(f4.length?f4:ser.map(s=>({...s,sc:sumD(s.d)/s.d.length*4})));
+  renderDist(f4);
   renderLine(ser);
   renderBoard(darts);
   renderSim();
@@ -549,7 +542,7 @@ function renderLine(ser){
   const by={};for(const s of ser)(by[s.day]=by[s.day]||{o:[],b:[]})[s.b?'b':'o'].push(s);
   const days=Object.keys(by).sort();
   if(days.length<2){$('sLine').innerHTML='<div class="empty">Ab zwei Abenden</div>';return}
-  const so=days.map(d=>per4(by[d].o)),sb=days.map(d=>per4(by[d].b));
+  const so=days.map(d=>per3(by[d].o)),sb=days.map(d=>per3(by[d].b));
   const vals=[...so,...sb].filter(v=>v!=null),mx=Math.ceil(Math.max(...vals)/10)*10+5,mn=Math.max(0,Math.floor(Math.min(...vals)/10)*10-5);
   const W=340,H=180,L=28,R2=40,T=8,B=22,x=i=>L+(W-L-R2)*i/(days.length-1),y=v=>T+(H-T-B)*(1-(v-mn)/((mx-mn)||1));
   let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Schnitt je Abend">`;
@@ -602,15 +595,15 @@ function renderSim(){
   h+=kpi('Shots gesamt',lost?'🥃 '+lost:'0');
   h+=kpi('Shots je Spiel',gs.length?f1(lost/gs.length):'–');
   $('sSim').innerHTML=h;
-  const SB=[[0,34,'unter 35'],[35,49,'35–49'],[50,64,'50–64'],[65,999,'65+']];
+  const SB=[[0,24,'unter 25'],[25,34,'25–34'],[35,44,'35–44'],[45,999,'45+']];
   const rows=SB.map(([a,z,l])=>{const rs=rounds.filter(x=>{const v=x.g.bots.reduce((s,b)=>s+b.avg,0)/x.g.bots.length;return v>=a&&v<=z});
     const lo=rs.filter(x=>x.r.loser==='me').length;return{l,n:rs.length,lo,f:rs.length?rs.reduce((s,x)=>s+1/x.r.order.length,0)/rs.length:0}}).filter(x=>x.n);
   $('sSimT').innerHTML=rows.length?'<table><thead><tr><th>Gegner Ø</th><th>Runden</th><th>Verloren</th><th>Quote</th><th>Fair</th></tr></thead><tbody>'+rows.map(x=>`<tr><td>${x.l}</td><td>${x.n}</td><td>${x.lo}</td><td>${pct(x.lo/x.n)}</td><td>${pct(x.f)}</td></tr>`).join('')+'</tbody></table>':'';
 }
 function renderHist(){
   const ks=Object.keys(st.docs).filter(k=>k.startsWith('day:')&&getDoc(k)&&((getDoc(k).series||[]).length||(getDoc(k).cold||[]).length)).map(k=>k.slice(4)).sort().reverse();
-  $('hist').innerHTML=ks.length?'<table><thead><tr><th>Abend</th><th>Serien</th><th>Ø je 4</th><th>Blind Ø</th><th>ohne 20/19</th><th>Kalt</th></tr></thead><tbody>'+
-    ks.map(x=>{const d=day(x),o=d.series.filter(s=>!s.b),bl=d.series.filter(s=>s.b),c=d.cold.filter(y=>!y.b),[,m,dd]=x.split('-'),po=per4(o),pb=per4(bl);
+  $('hist').innerHTML=ks.length?'<table><thead><tr><th>Abend</th><th>Serien</th><th>Ø</th><th>Blind Ø</th><th>ohne 20/19</th><th>Kalt</th></tr></thead><tbody>'+
+    ks.map(x=>{const d=day(x),o=d.series.filter(s=>!s.b),bl=d.series.filter(s=>s.b),c=d.cold.filter(y=>!y.b),[,m,dd]=x.split('-'),po=per3(o),pb=per3(bl);
       return `<tr><td>${+dd}.${+m}.</td><td>${d.series.length}</td><td>${po==null?'–':f1(po)}</td><td>${pb==null?'–':f1(pb)}</td><td>${o.length?pct(o.filter(s=>!s.d.some(wedge)).length/o.length):'–'}</td><td>${c.length?pct(c.filter(y=>wedge(y.c)).length/c.length):'–'}</td></tr>`}).join('')+'</tbody></table>'
     :'<div class="empty">Noch kein Abend</div>';
 }
@@ -621,7 +614,7 @@ function mergeDays(inc){
   for(const[k,v] of Object.entries(inc||{})){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!v||typeof v!=='object')continue;
     const d=day(k),seen=new Set([...d.series.map(s=>s.t),...d.cold.map(x=>x.t)]);let ch=0;
-    for(const s of v.series||[])if(Array.isArray(s.d)&&s.d.length>=3&&s.d.length<=4&&!seen.has(s.t)){d.series.push({t:+s.t||Date.now(),b:!!s.b,d:s.d.map(String)});ch++}
+    for(const s of v.series||[])if(Array.isArray(s.d)&&s.d.length===ND&&!seen.has(s.t)){d.series.push({t:+s.t||Date.now(),b:!!s.b,d:s.d.map(String)});ch++}
     for(const x of v.cold||[])if(x.c&&!seen.has(x.t)){d.cold.push({t:+x.t||Date.now(),b:!!x.b,c:String(x.c)});ch++}
     if(ch){d.series.sort((a,b)=>a.t-b.t);d.cold.sort((a,b)=>a.t-b.t);saveDay(k,d);n+=ch}
   }
@@ -652,6 +645,19 @@ window.addEventListener('message',e=>{
 });
 if(window.opener)try{window.opener.postMessage({type:'dart-ready'},OLD)}catch(e){}
 
+// Vollbild: wo der Browser es kann (Android, Desktop, iPad) direkt, auf dem iPhone über den Home-Bildschirm
+const standalone=()=>navigator.standalone||matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches;
+const fsOk=document.fullscreenEnabled||document.webkitFullscreenEnabled;
+const isIOS=/iP(hone|od|ad)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function fsUi(){$('fs').hidden=standalone()||(!fsOk&&!isIOS)}
+$('fs').addEventListener('click',async()=>{
+  const el=document.documentElement,on=document.fullscreenElement||document.webkitFullscreenElement;
+  if(fsOk){try{if(on)await(document.exitFullscreen||document.webkitExitFullscreen).call(document);else{await(el.requestFullscreen||el.webkitRequestFullscreen).call(el,{navigationUI:'hide'});try{await screen.orientation.lock('portrait')}catch(e){}}}catch(e){if(isIOS)$('fsheet').classList.add('open')}}
+  else $('fsheet').classList.add('open');
+});
+$('fclose').addEventListener('click',()=>$('fsheet').classList.remove('open'));
+$('fsheet').addEventListener('click',e=>{if(e.target===$('fsheet'))$('fsheet').classList.remove('open')});
+fsUi();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 buildPad();render();sync();
 if(G&&curRound()&&curRound().phase!=='done')step();
