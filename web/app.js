@@ -134,6 +134,8 @@ const saveGame=()=>setDoc('game:'+G.id,G);
 const pname=pid=>pid==='me'?'Du':(G.bots.find(b=>b.id===pid)||{}).name||'?';
 const curRound=()=>G&&G.rounds[G.rounds.length-1];
 function shotsOf(g,pid){return g.rounds.filter(r=>r.loser===pid).length}
+// Punkte, ab denen man sicher keinen Shot trinkt: eins mehr als der Tiefste vor einem in dieser Runde
+function safeAt(r){const v=r.order.slice(0,r.idx).map(p=>r.throws[p]).filter(t=>t&&t.d.length===ND).map(t=>sumD(t.d));return v.length?Math.min(...v)+1:null}
 function trig(r){for(let i=0;i<r.idx;i++){const p=r.order[i],t=r.throws[p];if(t&&t.d.length===ND&&sumD(t.d)<=25)return pname(p)+': '+sumD(t.d)}return ''}
 function blindAt(r,idx){for(let i=0;i<idx;i++){const t=r.throws[r.order[i]];if(t&&t.d.length===ND&&sumD(t.d)<=25)return true}return false}
 function newGame(){
@@ -154,7 +156,7 @@ function step(){
     const pid=r.order[r.idx],b=blindAt(r,r.idx);
     r.throws[pid]=r.throws[pid]||{d:[],b};r.throws[pid].b=b;
     if(pid!=='me'){botThrow(pid);return}
-    speak(b?'Augen zu! Du bist dran':'Du bist dran');
+    {const need=safeAt(r);speak((b?'Augen zu! Du bist dran':'Du bist dran')+(need!=null?'. Sicher ab '+need:''))}
   }else if(r.phase==='bull'){
     const open=r.bull.cand.filter(p=>p!=='me'&&r.bull.mm[p]==null);
     if(open.length){const pid=open[0];botTimer=setTimeout(()=>{botTimer=null;r.bull.mm[pid]=botBull(G.bots.find(b=>b.id===pid));saveGame();step()},delay(2));render();return}
@@ -458,7 +460,7 @@ function renderGame(){
   if(r.phase==='throw'){
     const p=r.order[r.idx],b=blindAt(r,r.idx);
     if(p==='me'){const t=r.throws.me||{d:[]};
-      h+=`<div class="banner${b?' blind':''}"><div class="big">${b?'Augen zu!':'Du bist dran'}</div>${b?`<div class="sub">${esc(trig(r))}</div>`:''}</div>`;
+      h+=`<div class="banner${b?' blind':''}"><div class="big">${b?'Augen zu!':'Du bist dran'}</div>${(()=>{const need=safeAt(r),have=sumD((r.throws.me||{d:[]}).d);if(need==null)return '';const rest=need-have;return `<div class="need num">${need}</div><div class="sub">${rest<=0?'✓ sicher':'sicher ab'+((r.throws.me||{d:[]}).d.length?' · noch '+rest:'')}</div>`})()}${b?`<div class="sub">${esc(trig(r))}</div>`:''}</div>`;
       if(!hp)h+=`<div class="cur">${[0,1,2].map(i=>{const c=t.d[i];return `<div class="slot num${c?' f':''}${c&&wedge(c)?' w':''}${c&&i===t.d.length-1&&Date.now()-lastNew<500?' new':''}">${c?esc(label(c)):i+1}</div>`}).join('')}<div class="slot sum num">${t.d.length?sumD(t.d):''}</div></div>`;
     }else if(p){h+=`<div class="banner${b?' blind':''}"><div class="big">${esc(pname(p))} wirft${b?' blind':''}</div></div>`}
   }else if(r.phase==='bull'){

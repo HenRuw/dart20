@@ -128,6 +128,8 @@ td.d{font-family:"Barlow Condensed",sans-serif;font-size:18px;text-align:left;le
 .banner.drink{background:#2a2111;border-color:var(--gold)}
 .banner.drink .big{color:var(--gold)}
 .banner .sub{color:var(--mut);margin-top:4px}
+.banner .need{font:800 92px/1 "Barlow Condensed",sans-serif;margin-top:6px;color:var(--gold)}
+.banner.blind .need{color:#fff}
 .banner.blind .sub{color:#ffd9dc}
 .bulls{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
 .bulls button{min-height:50px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:700 18px "Barlow Condensed",sans-serif;cursor:pointer}
