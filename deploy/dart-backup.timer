@@ -1,0 +1,9 @@
+[Unit]
+Description=Dart-App: tägliche Sicherung
+
+[Timer]
+OnCalendar=*-*-* 04:20
+Persistent=true
+
+[Install]
+WantedBy=timers.target

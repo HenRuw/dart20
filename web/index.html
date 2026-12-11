@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dart</title>
+<meta name="theme-color" content="#121110">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css?v=__VERSION__">
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1 id="title">Training</h1>
+  <span class="sync" id="sync" title="Synchron"></span>
+  <button class="mic" id="mic" aria-label="Zuhören" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1A7 7 0 0 0 19 12h-2Z"/></svg><span id="micT">Zuhören</span></button>
+</header>
+<div class="bar">
+  <label class="say"><input id="say" type="text" inputmode="text" autocomplete="off" enterkeyhint="done" placeholder="Ansage: 20 triple 20 5" aria-label="Ansage"></label>
+</div>
+<div class="heard" id="heard"></div>
+
+<!-- Training -->
+<section id="vTrain" class="view">
+  <div class="opts">
+    <div class="seg" role="group" aria-label="Übung"><button id="tS" class="on">Serie</button><button id="tC">Kalter Pfeil</button></div>
+    <div class="seg" role="group" aria-label="Pfeile"><button id="n3">3</button><button id="n4">4</button></div>
+    <div class="seg" role="group" aria-label="Augen"><button id="mO" class="on">Offen</button><button id="mB" class="bl">Blind</button></div>
+  </div>
+  <div class="cur" id="cur"></div>
+  <div id="padHomeT"></div>
+  <h2 id="kh">Heute</h2>
+  <div class="kpis" id="kpis"></div>
+  <div class="chain" id="chain"></div>
+  <h2>Letzte Würfe</h2>
+  <div id="recent"></div>
+</section>
+
+<!-- Spiel -->
+<section id="vGame" class="view" hidden>
+  <div id="setup"></div>
+  <div id="play" hidden>
+    <div class="ghead"><span class="num" id="gRound"></span><span id="gStatus"></span></div>
+    <div id="board"></div>
+    <div id="turn"></div>
+    <div id="padHomeG"></div>
+    <div id="gActs" class="tools"></div>
+    <h2>Gesamtspiel</h2>
+    <div class="scroll" id="gTotal"></div>
+    <h2>Runden</h2>
+    <div class="scroll" id="gLog"></div>
+  </div>
+</section>
+
+<!-- Stats -->
+<section id="vStats" class="view" hidden>
+  <div class="opts"><div class="seg" id="range" role="group" aria-label="Zeitraum"><button data-r="7">7 Tage</button><button data-r="30" class="on">30 Tage</button><button data-r="0">Alles</button></div></div>
+  <div class="kpis" id="sKpi"></div>
+  <h2>Verteilung je 4 Pfeile</h2>
+  <div class="chart" id="sDist"></div>
+  <h2>Verlauf</h2>
+  <div class="chart" id="sLine"></div>
+  <h2>Trefferbild</h2>
+  <div class="hits"><div id="sBoard"></div><div id="sHitK"></div></div>
+  <h2>Simulation</h2>
+  <div class="kpis" id="sSim"></div>
+  <div class="scroll" id="sSimT"></div>
+  <h2>Abende</h2>
+  <div class="scroll" id="hist"></div>
+  <div class="tools"><button id="copy">Daten kopieren</button><button id="imp">Daten einfügen</button><button id="clr">Heute löschen</button></div>
+</section>
+</div>
+
+<!-- Eingabe (wandert zwischen Training und Spiel) -->
+<div id="padBox">
+  <div class="tgt seg" id="tgt" role="group" aria-label="Ziel"><button data-t="20" class="on">20</button><button data-t="19">19</button></div>
+  <div class="pad" id="pad"></div>
+  <div class="row">
+    <button class="k" id="miss">Daneben</button>
+    <button class="k" id="other">Andere…</button>
+    <button class="k" id="undo">↶ Zurück</button>
+  </div>
+</div>
+
+<nav class="tabs">
+  <button data-v="vTrain" class="on"><span>🎯</span>Training</button>
+  <button data-v="vGame"><span>🥃</span>Spiel</button>
+  <button data-v="vStats"><span>📈</span>Stats</button>
+</nav>
+
+<div class="sheet" id="isheet"><div>
+  <textarea id="itext" placeholder="Daten hier einfügen"></textarea>
+  <div class="tools"><button id="igo">Übernehmen</button><button id="iclose">Abbrechen</button></div>
+</div></div>
+<div class="sheet" id="sheet"><div>
+  <div class="seg" id="mult"><button data-m="S" class="on">Single</button><button data-m="D">Double</button><button data-m="T">Triple</button></div>
+  <div class="grid" id="nums"></div>
+  <div class="tools"><button id="close">Abbrechen</button></div>
+</div></div>
+<div class="tip" id="tip"></div>
+<div class="toast" id="toast"></div>
+<script src="app.js?v=__VERSION__"></script>
+</body>
+</html>

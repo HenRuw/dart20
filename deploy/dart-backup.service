@@ -1,0 +1,13 @@
+[Unit]
+Description=Dart-App: tägliche JSON-Sicherung nach /srv/dart/backup/
+
+[Service]
+Type=oneshot
+User=dart
+Group=dart
+Environment=DART_DATA=/srv/dart/dart.sqlite
+ExecStart=/bin/sh -c 'mkdir -p /srv/dart/backup && /usr/bin/python3 /opt/dart/dart_server.py backup /srv/dart/backup/dart-$(date +%%F).json && find /srv/dart/backup -name "dart-*.json" -mtime +60 -delete'
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/srv/dart

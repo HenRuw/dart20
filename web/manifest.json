@@ -1,6 +1,6 @@
 {
-  "name": "20er-Training",
-  "short_name": "20er",
+  "name": "Dart",
+  "short_name": "Dart",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
