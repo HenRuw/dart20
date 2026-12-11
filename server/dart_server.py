@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlparse
 DATA = os.environ.get("DART_DATA", "/srv/dart/dart.sqlite")
 PORT = int(os.environ.get("PORT", "8818"))
 ORIGINS = set(filter(None, os.environ.get("DART_ORIGINS", "https://opendash.duckdns.org").split(",")))
-KEY_RE = re.compile(r"^(day:\d{4}-\d{2}-\d{2}|game:[A-Za-z0-9_-]{1,40}|cfg)$")
+KEY_RE = re.compile(r"^((?:day|slog):\d{4}-\d{2}-\d{2}|game:[A-Za-z0-9_-]{1,40}|cfg)$")
 MAX_DOC = 400_000
 _lock = threading.Lock()
 

@@ -1,5 +1,5 @@
 // Testet die Spracherkennung mit typischen Google-Ausgaben bei schnellem Sprechen. Aufruf: node test/speech.test.js
-const {parse,splitDigits}=require('../web/speech.js');
+const {parse,splitDigits,pickAlt}=require('../web/speech.js');
 const T=[
   // [erkannter Text, erwartete Codes, ctx]
   ['20 20 5',['S20','S20','S5']],
@@ -12,7 +12,8 @@ const T=[
   ['2020',['S20','S20']],
   ['20201',['S20','S20','S1']],
   ['51920',['S5','S19','S20']],
-  ['1205',['S1','S20','S5']],
+  ['1205',['S12','S5']],
+  ['1205',['S1','S20','S5'],{need:3}],
   ['120',['S1','S20']],
   ['6020',['T20','S20']],
   ['60205',['T20','S20','S5']],
@@ -68,15 +69,40 @@ const T=[
   ['1520',['S15','S20']],
   ['1520',['S1','S5','S20'],{need:3}],
   ['11 5',['S1','S1','S5'],{need:3}],
-  ['10 20',['S1','0','S20'],{need:3}],
+  ['10 20',['S10','S20'],{need:3}],
   ['57 20',['S5','S7','S20'],{need:3}],
   ['19 20',['S19','S20'],{need:3}],
   ['dreizehn zwanzig',['S13','S20'],{need:3}],
-  ['triple 13 20',['T13','S20'],{need:3}],
-  ['13 13',['S1','S3','S13'],{need:3}],
+  ['triple 13 20',['T13','S20'],{need:2}],
+  ['13 13',['S13','S1','S3'],{need:3}],
   ['20 13',['S20','S13'],{need:2}],
+  // Uhrzeit-Schreibweise: „vierzehn sechs“ -> 1406
+  ['fünf 1406',['S5','S14','S6'],{need:3}],
+  ['fünf 1406',['S5','S14','S6']],
+  ['1406',['S14','S6']],
+  ['5 14 06',['S5','S14','S6']],
+  ['2005',['S20','S5']],
+  ['2005',['S20','0','S5'],{need:3}],
+  ['1901 20',['S19','S1','S20'],{need:3}],
+  ['20 1905',['S20','S19','S5'],{need:3}],
+  ['2001',['S20','S1']],
+  ['2025',['S20','S25']],
+  ['2025',['S20','S20','S5'],{need:3}],
+  ['fünf 1406 20',['S5','S14','S6','S20']],
+  // Doppel in verschiedenen Schreibweisen
+  ['20 Doppel 6 5',['S20','D6','S5'],{need:3}],
+  ['20 Doppelsechs 5',['S20','D6','S5'],{need:3}],
+  ['20 doppel-6 5',['S20','D6','S5'],{need:3}],
+  ['20 Dobbel 6 5',['S20','D6','S5'],{need:3}],
+  ['20 D6 5',['S20','D6','S5'],{need:3}],
+  ['Doppel 2020 5',['D20','S20','S5'],{need:3}],
+  ['Doppel 20 2005',['D20','S20','S5'],{need:3}],
+  ['20 Triple 2005',['S20','T20','S5'],{need:3}],
 ];
 let bad=0;
 for(const [txt,exp,ctx] of T){const got=parse(txt,ctx);
   if(JSON.stringify(got)!==JSON.stringify(exp)){bad++;console.log('FEHLER',JSON.stringify(txt),'→',got.join(' '),'erwartet',exp.join(' '),' (split:',txt.replace(/\d+/g,splitDigits),')')}}
-console.log(`${T.length-bad}/${T.length} ok`);process.exit(bad?1:0);
+// Google-Alternativen: die mit passender Pfeilzahl gewinnt
+const A=[[['fünf 1406 20','fünf 14 06'],{need:3},1],[['20 20 5','2025'],{need:3},0],[['2025','20 20 5'],{need:3},0],[['13'],{need:3},0]];
+for(const [alts,ctx,exp] of A){const got=pickAlt(alts,ctx).i;if(got!==exp){bad++;console.log('FEHLER Alternativen',alts,'→',got,'erwartet',exp)}}
+console.log(`${T.length+A.length-bad}/${T.length+A.length} ok`);process.exit(bad?1:0);

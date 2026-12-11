@@ -9,32 +9,38 @@ const OK=new Set(['25','38','40','50','57','60',...Array.from({length:21},(_,i)=
 const PREF={20:3,19:3,1:2,5:2,3:2,7:2,25:2,60:2,57:2,40:2,38:2,0:0};
 const pref=p=>PREF[p]??1;
 
-// Ziffernkette zerlegen, wie Google schnell gesprochene Zahlen zusammenschreibt:
-// "2020" -> "20 20", "20205" -> "20 20 5", "6020" -> "60 20", "2120" (zwanzig eins zwanzig) -> "20 1 20".
-// Wenigste Teile gewinnen, bei Gleichstand die wahrscheinlicheren Felder.
-function splitDigits(s){
-  if(OK.has(s))return s;
-  const n=s.length,best=Array(n+1).fill(null);best[n]={k:0,sc:0,parts:[]};
-  for(let i=n-1;i>=0;i--){
-    const opts=[];
-    opts.push([1,[s[i]]]);
-    if(i+1<n){const two=s.slice(i,i+2);
-      if(two[0]!=='0'){
-        if(OK.has(two))opts.push([2,[two]]);
-        // "21" aus "zwanzig eins", "45" aus "vierzig fünf", "61" aus "sechzig eins"
-        else if('2456'.includes(two[0])&&two[1]!=='0')opts.push([2,[two[0]+'0',two[1]]]);
-      }}
-    for(const [len,o] of opts){const rest=best[i+len];if(!rest)continue;
-      const k=rest.k+o.length,sc=rest.sc+o.reduce((a,p)=>a+pref(+p),0),c=best[i];
-      if(!c||k<c.k||(k===c.k&&sc>c.sc))best[i]={k,sc,parts:[...o,...rest.parts]}}
-  }
-  return best[0]?best[0].parts.join(' '):s;
+// Ziffernketten: Google schreibt schnell gesprochene Zahlen zusammen, mal wie Zahlen, mal wie Uhrzeit oder Telefonnummer:
+// "20205" (20 20 5), "6020" (60 20), "2120" (zwanzig eins zwanzig), "1406" (vierzehn sechs, wie 14:06), "13" (eins drei).
+// digitOpts liefert je Anzahl Pfeile die wahrscheinlichste Zerlegung; parse wählt dann die, die zum Wurf passt.
+const NOSPLIT=new Set(['19','20','10','40','50','60']); // werden nie in zwei Ziffern zerlegt
+function digitOpts(s){
+  const n=s.length,memo=new Map();
+  const go=i=>{ // Map k -> {sc,parts}
+    if(i===n)return new Map([[0,{sc:0,parts:[]}]]);
+    if(memo.has(i))return memo.get(i);
+    const res=new Map(),units=[],two=s.slice(i,i+2);
+    if(!(two.length===2&&NOSPLIT.has(two)))units.push([1,[s[i]],pref(+s[i])]);
+    if(two.length===2&&two[0]!=='0'){
+      if(OK.has(two))units.push([2,[two],pref(+two)]);
+      // "21" aus "zwanzig eins", "45" aus "vierzig fünf", "61" aus "sechzig eins", "2025" aus "zwanzig zwanzig fünf"
+      if((!OK.has(two)||two==='25'&&n>2)&&'2456'.includes(two[0])&&two[1]!=='0')units.push([2,[two[0]+'0',two[1]],pref(+two[0]*10)+pref(+two[1])]);
+    }
+    // "06" wie in 14:06 -> 6
+    if(two.length===2&&two[0]==='0'&&two[1]!=='0')units.push([2,[two[1]],pref(+two[1])-.5]);
+    for(const [len,parts,sc] of units)for(const [k,r] of go(i+len)){
+      const K=k+parts.length,S=r.sc+sc,c=res.get(K);if(!c||S>c.sc)res.set(K,{sc:S,parts:[...parts,...r.parts]})}
+    memo.set(i,res);return res;
+  };
+  const out=[...go(0)].map(([k,v])=>({k,sc:v.sc,parts:v.parts})).sort((x,y)=>x.k-y.k||y.sc-x.sc);
+  return out.length?out:[{k:1,sc:0,parts:[s]}];
 }
+const splitDigits=s=>digitOpts(s)[0].parts.join(' ');
 
-const MUL3=/^(triple|tripel|trippel|tripple|dreifach|treble|dreimal|triebel|triebe)$/,MUL2=/^(doppel|double|doppelt|dabbel|dobbel|zweimal|doppelte|zweifach|doppelten)$/,
+const MUL3=/^(triple|tripel|trippel|tripple|triplet|tribble|tripel|dreifach|dreifache|treble|dreimal|triebel|triebe|tripp|trip)$/,
+  MUL2=/^(doppel|double|doppelt|doppelte|doppelten|doppler|dabbel|dobbel|dobel|doppl|topple|toppel|dubbel|dabel|zweimal|zweifach|zweifache)$/,
   MUL1=/^(single|einfach|einfache|einfachen)$/,MISS=/^(daneben|vorbei|miss|nix|nichts|null|0)$/;
 // Wörter, aus denen zusammengeschriebene Zahlwörter bestehen können ("zwanzigzwanzigfünf", "triplezwanzig")
-const PIECES=[...Object.keys(W),'triple','tripel','trippel','dreifach','doppel','double','doppelt','zweifach','single','einfach','null','daneben','bull','und'];
+const PIECES=[...Object.keys(W),'triple','tripel','trippel','dreifach','doppel','double','doppelt','dobbel','dobel','zweifach','single','einfach','null','daneben','bull','und'];
 function segment(w){
   const n=w.length,best=Array(n+1).fill(null);best[n]=[];
   for(let i=n-1;i>=0;i--)for(const p of PIECES){if(!w.startsWith(p,i)||!best[i+p.length])continue;
@@ -42,21 +48,23 @@ function segment(w){
   return best[0]&&best[0].length>1?best[0]:null;
 }
 
-function words(text){
+// Text -> Wörter; Ziffernketten bleiben als "#1406" stehen, bis parse sich für eine Zerlegung entschieden hat
+function tokens(text){
   let t=' '+text.toLowerCase()+' ';
   t=t.replace(/[.,!?;:\-–—\/+()"„“'*]/g,' ')
     .replace(/(\d)\s*[x×]\s*(?=\d)/g,'$1 x ')
-    .replace(/\d+/g,m=>' '+splitDigits(m)+' ')
+    .replace(/\d+/g,m=>' #'+m+' ')
     .replace(/augen zu/g,' blind ').replace(/augen auf/g,' offen ').replace(/nächste runde/g,' weiter ');
-  let ws=t.split(/\s+/).filter(Boolean);
   const out=[];
-  for(const w of ws){
-    if(W[w]!==undefined||/^\d+$/.test(w)){out.push(w);continue}
-    // "t20" -> triple 20 (Ziffern sind oben schon abgetrennt, hier nur der Buchstabe davor)
+  for(const w of t.split(/\s+/).filter(Boolean)){
+    if(W[w]!==undefined||w[0]==='#'){out.push(w);continue}
     const seg=w.length>=6?segment(w):null;
     if(seg)out.push(...seg.filter(x=>x!=='und'));else out.push(w);
   }
-  // "3x20", "3 mal 20" -> triple 20; "t 20", "d 19", "s 5" -> triple/doppel/single
+  return out;
+}
+// "3x20", "3 mal 20" -> triple 20; "t 20", "d 19", "s 5" -> triple/doppel/single
+function post(out){
   const res=[];
   for(let i=0;i<out.length;i++){const w=out[i],nx=out[i+1],nn=out[i+2];
     if((w==='3'||w==='2'||w==='drei'||w==='zwei')&&(nx==='x'||nx==='mal')&&nn&&(/^\d+$/.test(nn)||W[nn]!==undefined)){res.push(w==='3'||w==='drei'?'triple':'doppel');i++;continue}
@@ -65,24 +73,37 @@ function words(text){
   }
   return res;
 }
+const words=text=>post(tokens(text).flatMap(w=>w[0]==='#'?digitOpts(w.slice(1))[0].parts:[w]));
 
-// Google zieht „eins drei“ gern zu „13“ zusammen. Fehlen bis zum vollen Wurf noch Pfeile (ctx.need), werden solche
-// Zahlen wieder zerlegt: 10–18 in Einer-Ziffern, 57 in 5 7. 19 und 20 bleiben (Zielfelder).
-const SPLIT={10:['S1','0'],57:['S5','S7']};for(let n=11;n<=18;n++)SPLIT[n]=['S1','S'+(n-10)];
+// ctx.need: so viele Pfeile fehlen noch zum vollen Wurf. Dann gewinnt die Zerlegung der Ziffernketten, die genau so
+// viele Pfeile ergibt (sonst die nächstkleinere), z. B. "13 20" -> 1 3 20, "fünf 1406" -> 5 14 6.
 // ctx.bull: im Spiel steht gerade der Bull-Wurf an (dann heißen daneben/bull/25 Abstandsstufen)
-function parse(text,ctx){
-  const out=parse1(text,ctx),need=ctx&&ctx.need;
-  if(!need)return out.map(x=>x.c);
-  let darts=out.filter(x=>isDart(x.c)).length;
-  for(const x of out){if(darts>=need)break;if(x.alt){x.c=x.alt;darts++}}
-  return out.flatMap(x=>Array.isArray(x.c)?x.c:[x.c]);
+function parse(text,ctx){return best(text,ctx).acts}
+function best(text,ctx){
+  const tk=tokens(text),need=ctx&&ctx.need,runs=tk.map((w,i)=>w[0]==='#'?i:-1).filter(i=>i>=0);
+  const opts=runs.map(i=>digitOpts(tk[i].slice(1)));
+  let combos=[[]];
+  for(const o of opts){const nx=[];for(const c of combos)for(const x of o){nx.push([...c,x]);if(nx.length>400)break}combos=nx}
+  let pick=null;
+  for(const c of combos){
+    const ws=[];let j=0;for(const w of tk){if(w[0]==='#')ws.push(...c[j++].parts);else ws.push(w)}
+    const acts=parse1(post(ws),ctx),darts=acts.filter(isDart).length,
+      key=[need?Math.abs(darts-need):0,need&&darts>need?1:0,c.reduce((a,x)=>a+x.k,0),-c.reduce((a,x)=>a+x.sc,0)];
+    if(!pick||less(key,pick.key))pick={key,acts,darts};
+  }
+  return pick;
 }
-function parse1(text,ctx){
+const less=(a,b)=>{for(let i=0;i<a.length;i++){if(a[i]<b[i])return true;if(a[i]>b[i])return false}return false};
+// mehrere Erkennungen von Google: die erste, die genau die fehlenden Pfeile ergibt, sonst die erste
+function pickAlt(texts,ctx){
+  const need=ctx&&ctx.need;let first=null;
+  for(let i=0;i<texts.length;i++){const b=best(texts[i],ctx);if(!first)first={i,...b};if(need&&b.darts===need)return{i,...b}}
+  return first;
+}
+function parse1(ws,ctx){
   const bull=!!(ctx&&ctx.bull);
   let m=1;const out=[];
-  const push0=out.push.bind(out);
-  out.push=(...cs)=>push0(...cs.map(c=>typeof c==='string'?{c}:c));
-  for(const w of words(text)){
+  for(const w of ws){
     if(MUL3.test(w))m=3;
     else if(MUL2.test(w))m=2;
     else if(MUL1.test(w))m=1;
@@ -99,15 +120,14 @@ function parse1(text,ctx){
     else if(w==='blind')out.push('BLIND');
     else if(w==='offen')out.push('OPEN');
     else{const n=/^\d+$/.test(w)?+w:W[w];
-      const alt=m===1&&/^\d+$/.test(w)&&SPLIT[w]?SPLIT[w]:null;
-      if(n>=1&&n<=20){out.push({c:(m===3?'T':m===2?'D':'S')+n,alt});m=1}
-      else if(n===60){out.push('T20');m=1}else if(n===57){out.push({c:'T19',alt});m=1}
+      if(n>=1&&n<=20){out.push((m===3?'T':m===2?'D':'S')+n);m=1}
+      else if(n===60){out.push('T20');m=1}else if(n===57){out.push('T19');m=1}
       else if(n===40){out.push('D20');m=1}else if(n===38){out.push('D19');m=1}}
   }
   return out;
 }
 
 const isDart=a=>a==='0'||/^[SDT]\d+$/.test(a);
-const api={parse,splitDigits,words,isDart};
+const api={parse,pickAlt,splitDigits,words,isDart};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Speech=api;
 })(this);

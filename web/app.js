@@ -302,7 +302,10 @@ function needDarts(){
   if(view==='vGame'){const r=curRound(),t=r&&r.throws.me;return myTurn()&&t?ND-t.d.length:ND}
   return C.cold?1:ND-cur.length;
 }
-const parse=(text,raw)=>Speech.parse(text,{bull:view==='vGame'&&bullPending(),need:raw?0:needDarts()});
+const ctxNow=need=>({bull:view==='vGame'&&bullPending(),need});
+const parse=text=>Speech.parse(text,ctxNow(needDarts()));
+// Mitschrift, was Google geliefert hat und was daraus wurde (zum Nachbessern der Erkennung), je Tag höchstens 400
+function logSpeech(x){try{const k='slog:'+today(),d=getDoc(k),e=(d&&d.e||[]).concat([{t:Date.now(),v:view,...x}]).slice(-400);setDoc(k,{e})}catch(err){}}
 const bullPending=()=>{const r=curRound();return !!(G&&r&&r.phase==='bull'&&r.bull.cand.includes('me')&&r.bull.mm.me==null)};
 function apply(text){return run(parse(text))}
 function run(acts){
@@ -329,20 +332,26 @@ async function keepAwake(){try{if(want&&'wakeLock' in navigator&&(!wake||wake.re
 function micUi(){mic.classList.toggle('on',want);$('micT').textContent=want?'Hört zu':'Zuhören'}
 function startRec(){
   if(!want)return;
-  rec=new SR();rec.lang='de-DE';rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
-  // early: schon aus dem Zwischenergebnis eingetragene Pfeile (ab 3 Zahlen, wenn sich der Text kurz nicht mehr ändert),
-  // damit schnell gesagte Würfe nicht aufs Satzende warten; das Endergebnis trägt dann nur noch den Rest ein.
-  let early={i:-1,n:0},earlyT=null;
+  rec=new SR();rec.lang='de-DE';rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=4;
+  // early: Pfeile schon aus dem Zwischenergebnis eintragen, sobald es genau die fehlenden Pfeile ergibt und sich 0,4 s
+  // nicht mehr ändert. Weicht das Endergebnis ab, wird das Frühe zurückgenommen und das Endergebnis eingetragen.
+  let early=null,earlyT=null;
   rec.onresult=e=>{let interim='',ii=-1;
-    for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i],t=r[0].transcript;
-      if(r.isFinal){if(i===early.i)clearTimeout(earlyT);if(hearing()){if(i===early.i)early={i:-1,n:0};continue}
-        const acts=parse(t),done=i===early.i?early.n:0;if(i===early.i)early={i:-1,n:0};
-        run(acts.slice(done));$('heard').textContent='„'+t.trim()+'“'+(acts.length?'':' ?');fails=0}
-      else{interim+=t;ii=i}}
+    for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];
+      if(r.isFinal){const ear=early&&early.i===i?early:null;if(ear)early=null;clearTimeout(earlyT);
+        if(hearing())continue;
+        const texts=[];for(let j=0;j<r.length;j++)texts.push(r[j].transcript);
+        const need=ear?ear.need:needDarts(),p=Speech.pickAlt(texts,ctxNow(need)),acts=p.acts;
+        if(!ear)run(acts);
+        else if(ear.acts.every((a,j)=>acts[j]===a))run(acts.slice(ear.acts.length));
+        else{for(let j=0;j<ear.acts.length;j++)undo();run(acts)}
+        logSpeech({alts:texts,p:p.i,need,a:acts,early:ear?{txt:ear.txt,a:ear.acts}:undefined});
+        $('heard').textContent='„'+texts[p.i].trim()+'“'+(acts.length?'':' ?');fails=0}
+      else{interim+=r[0].transcript;ii=i}}
     if(interim&&!hearing()){$('heard').textContent=interim;
       clearTimeout(earlyT);const txt=interim,idx=ii;
-      earlyT=setTimeout(()=>{if(hearing())return;const acts=parse(txt,true),done=idx===early.i?early.n:0;
-        if(acts.length>=3&&acts.length>done&&acts.every(Speech.isDart)){run(acts.slice(done));early={i:idx,n:acts.length}}},400)}};
+      earlyT=setTimeout(()=>{if(hearing()||(early&&early.i===idx))return;const need=needDarts(),acts=Speech.parse(txt,ctxNow(need));
+        if(acts.length&&acts.length===need&&acts.every(Speech.isDart)){run(acts);early={i:idx,acts,need,txt}}},400)}};
   rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;micUi();toast('Mikrofon nicht erlaubt')}};
   rec.onend=()=>{rec=null;if(!want)return;const quick=Date.now()-lastStart<1500;fails=quick?fails+1:0;
     setTimeout(()=>{if(want&&!rec){lastStart=Date.now();try{startRec()}catch(e){}}},quick?Math.min(4000,300*fails):100)};

@@ -33,8 +33,10 @@ Hälfte in die 20, ein gutes Drittel in 5/1). Unter Ø 30 reicht breitere Streuu
 Blind verteilen sich die Pfeile über die ganze Scheibe (Streuung × Blind-Faktor × 3,4), bleiben aber meist drauf.
 
 Im Spiel steht dein letzter Wurf oben in deiner Zeile, bis du in der neuen Runde wirfst; bis dahin nimmt „Zurück“ die
-letzte Runde wieder auf (die neue fällt weg, wer nach dir dran war, wirft neu). Die Spracheingabe zerlegt
-zusammengezogene Zahlen wie „13“ (aus „eins drei“) in 1 3, wenn sonst Pfeile zum vollen Wurf fehlen.
+letzte Runde wieder auf (die neue fällt weg, wer nach dir dran war, wirft neu). Die Spracheingabe geht bei Ziffernketten
+alle Lesarten durch („1406“ = vierzehn sechs wie 14:06, „13“ = eins drei, „2025“ = 20 20 5) und nimmt die, die genau die
+fehlenden Pfeile ergibt; bei mehreren Google-Erkennungen ebenso. Zwischenergebnisse werden früh eingetragen und
+korrigiert, wenn das Endergebnis abweicht. Was Google geliefert hat, steht je Tag im Dokument `slog:JJJJ-MM-TT`.
 
 ## Lokal testen
 
